@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 import httpx
@@ -13,9 +12,7 @@ from tenacity import (
     wait_exponential,
 )
 
-# httpx logs every request URL at INFO, and Adzuna/Jooble URLs carry API keys. Run logs are public
-# (GitHub Actions on a public repo), so httpx's request log is silenced wherever fetchers are used.
-logging.getLogger("httpx").setLevel(logging.WARNING)
+# Request-URL logging (which can expose API keys) is silenced in jobradar/__init__.py.
 
 RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
 USER_AGENT = "jobradar-ai/0.1 (personal job matcher)"
