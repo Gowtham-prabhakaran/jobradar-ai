@@ -1,0 +1,31 @@
+# Secrets — never commit (repo is public)
+.env*
+!.env.example
+
+# Personal data — the resume never leaves the owner's machine
+resume/
+*.pdf
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local tooling
+.superpowers/
+.vercel/
+.DS_Store
+Thumbs.db
