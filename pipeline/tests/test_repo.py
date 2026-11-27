@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any, cast
 
+import httpx
 from supabase import Client
+from tenacity import wait_none
 
 from jobradar.db import repo
 from jobradar.sources.models import JobIn
@@ -91,6 +94,54 @@ def test_known_postings_pages_through_all_rows(monkeypatch: Any) -> None:
     assert postings == frozenset((f"/job/{i}", f"T{i}") for i in range(5))
     assert fake.ranges == [(0, 1), (2, 3), (4, 5)]
     assert fake.filters[0] == ("source", "workday")
+
+
+class FakeUpdateClient:
+    """table().update().eq().execute(); can fail the first N executes with a transport error."""
+
+    def __init__(self, log: list[tuple[int, str]], fail_first: int = 0) -> None:
+        self.log = log
+        self.fail_first = fail_first
+        self._job_id = ""
+
+    def table(self, _name: str) -> FakeUpdateClient:
+        return self
+
+    def update(self, _row: dict[str, Any]) -> FakeUpdateClient:
+        return self
+
+    def eq(self, _col: str, value: str) -> FakeUpdateClient:
+        self._job_id = value
+        return self
+
+    def execute(self) -> _Result:
+        if self.fail_first > 0:
+            self.fail_first -= 1
+            raise httpx.RemoteProtocolError("Server disconnected")
+        self.log.append((id(self), self._job_id))
+        return _Result([])
+
+
+def test_set_job_embeddings_uses_one_client_per_thread_and_retries_disconnects(
+    monkeypatch: Any,
+) -> None:
+    monkeypatch.setattr(repo, "_wait_transient", wait_none())
+    log: list[tuple[int, str]] = []
+    created: list[FakeUpdateClient] = []
+    lock = threading.Lock()
+
+    def factory() -> Client:
+        with lock:
+            fake = FakeUpdateClient(log, fail_first=1 if not created else 0)
+            created.append(fake)
+        return cast(Client, fake)
+
+    embeddings = {f"job-{i}": [0.1, 0.2] for i in range(40)}
+    repo.set_job_embeddings(embeddings, client_factory=factory)
+
+    assert sorted(job_id for _, job_id in log) == sorted(embeddings)  # every job written once
+    assert 1 <= len(created) <= repo.EMBEDDING_WRITERS  # clients are per thread, not per row
+    assert len({client_id for client_id, _ in log}) == len(created)
 
 
 def test_upsert_jobs_with_no_jobs_makes_no_calls() -> None:

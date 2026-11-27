@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+import threading
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
+import httpx
 from supabase import Client
+from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
-from jobradar.db.supabase_client import get_supabase
+from jobradar.db.supabase_client import get_supabase, new_supabase
 from jobradar.sources.models import Company, JobIn
 
 # Keeps each RPC payload around 1-2 MB (descriptions are capped at 8,000 chars).
@@ -20,6 +23,7 @@ SELECT_PAGE_SIZE = 1000
 ID_CHUNK = 150
 # Concurrent single-row UPDATEs when storing embeddings (a backfill can embed ~1,500 jobs).
 EMBEDDING_WRITERS = 8
+_wait_transient = wait_exponential(multiplier=1, min=1, max=8)
 
 RunStatus = Literal["running", "success", "failed"]
 
@@ -85,13 +89,35 @@ def get_jobs(
     return rows
 
 
-def set_job_embeddings(embeddings: dict[str, list[float]], client: Client | None = None) -> None:
-    """Store embeddings for many jobs (one UPDATE per job, sent concurrently)."""
-    db = client or get_supabase()
+def _execute_with_retry(query: Any) -> Any:
+    """``query.execute()``, retried on transport errors (a dropped connection is replaced)."""
+    for attempt in Retrying(
+        stop=stop_after_attempt(3),
+        wait=_wait_transient,
+        retry=retry_if_exception_type(httpx.TransportError),
+        reraise=True,
+    ):
+        with attempt:
+            return query.execute()
+    raise AssertionError("unreachable")
+
+
+def set_job_embeddings(
+    embeddings: dict[str, list[float]],
+    client_factory: Callable[[], Client] = new_supabase,
+) -> None:
+    """Store embeddings for many jobs: one UPDATE per job, sent from worker threads.
+
+    Each thread has its own client: sharing one HTTP/2 connection across threads drops requests
+    ("Server disconnected"), which failed the first backfill.
+    """
+    local = threading.local()
 
     def update(item: tuple[str, list[float]]) -> None:
+        if not hasattr(local, "db"):
+            local.db = client_factory()
         job_id, vector = item
-        db.table("jobs").update({"embedding": vector}).eq("id", job_id).execute()
+        _execute_with_retry(local.db.table("jobs").update({"embedding": vector}).eq("id", job_id))
 
     with ThreadPoolExecutor(max_workers=EMBEDDING_WRITERS) as pool:
         list(pool.map(update, embeddings.items()))
