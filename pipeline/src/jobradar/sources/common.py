@@ -13,6 +13,7 @@ MAX_DESCRIPTION_CHARS = 8000
 
 _BLANK_LINES = re.compile(r"\n\s*\n+")
 _SPACES = re.compile(r"[ \t\r\f\v\xa0]+")
+_EXTRA_FRACTION = re.compile(r"(\.\d{6})\d+")
 _BLOCK_TAGS = [
     "p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6",
     "tr", "table", "section", "article", "header", "footer", "blockquote", "pre",
@@ -52,6 +53,8 @@ def parse_iso_datetime(value: str | None) -> datetime | None:
     """Parse an ISO-8601 timestamp into an aware UTC datetime; ``None`` if missing or invalid."""
     if not value:
         return None
+    # Some APIs (Jooble) send 7 fractional-second digits; Python accepts at most 6.
+    value = _EXTRA_FRACTION.sub(r"\1", value.strip())
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:

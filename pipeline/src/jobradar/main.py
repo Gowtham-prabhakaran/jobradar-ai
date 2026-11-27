@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from jobradar.companies_config import CompaniesConfig, load_companies_config
 from jobradar.config import Settings, get_settings
 from jobradar.db import repo
-from jobradar.sources.registry import AdzunaConfig, AdzunaSearch, fetch_all
+from jobradar.sources.registry import SourceSettings, fetch_all
 
 logger = logging.getLogger("jobradar")
 
@@ -30,18 +30,21 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def adzuna_config(settings: Settings, companies: CompaniesConfig) -> AdzunaConfig | None:
-    if not (settings.adzuna_app_id and settings.adzuna_app_key):
-        return None
-    return AdzunaConfig(
-        app_id=settings.adzuna_app_id,
-        app_key=settings.adzuna_app_key.get_secret_value(),
-        country=settings.adzuna_country,
-        searches=[
-            AdzunaSearch(what=query, where=location)
-            for query in companies.adzuna_queries
-            for location in companies.adzuna_locations
-        ],
+def source_settings(settings: Settings, companies: CompaniesConfig) -> SourceSettings:
+    return SourceSettings(
+        search_queries=companies.search_queries,
+        locations=companies.locations,
+        exclude_title_keywords=companies.exclude_title_keywords,
+        watchlist=companies.aggregator_company_watchlist,
+        adzuna_app_id=settings.adzuna_app_id,
+        adzuna_app_key=(
+            settings.adzuna_app_key.get_secret_value() if settings.adzuna_app_key else None
+        ),
+        adzuna_country=settings.adzuna_country,
+        jooble_api_key=(
+            settings.jooble_api_key.get_secret_value() if settings.jooble_api_key else None
+        ),
+        known_workday_ids=repo.known_external_ids("workday"),
     )
 
 
@@ -54,7 +57,7 @@ def run_fetch_only() -> int:
 
     run_id = repo.start_run()
     try:
-        jobs = fetch_all(companies, adzuna_config(settings, companies_file))
+        jobs = fetch_all(companies, source_settings(settings, companies_file))
         new_ids = repo.upsert_jobs(jobs)
     except Exception as exc:
         repo.finish_run(run_id, status="failed", error=f"{type(exc).__name__}: {exc}")
@@ -75,8 +78,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    # httpx logs every request at INFO; keep the run log readable.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
 
     if args.fetch_only:
         return run_fetch_only()

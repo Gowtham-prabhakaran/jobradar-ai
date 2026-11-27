@@ -9,8 +9,12 @@ from pydantic import BaseModel, ConfigDict, computed_field
 
 from jobradar.sources.common import dedupe_hash
 
-JobSource = Literal["greenhouse", "lever", "ashby", "adzuna"]
-BoardSource = Literal["greenhouse", "lever", "ashby"]
+JobSource = Literal[
+    "greenhouse", "lever", "ashby", "adzuna", "remotive", "remoteok", "jooble", "workday"
+]
+# Boards fetched directly per company; "aggregator_only" companies have no public board and are
+# only matched by name in aggregator results (see companies.yaml > aggregator_company_watchlist).
+CompanySource = Literal["greenhouse", "lever", "ashby", "workday", "aggregator_only"]
 
 
 class JobIn(BaseModel):
@@ -27,6 +31,7 @@ class JobIn(BaseModel):
     url: str
     description_text: str = ""
     posted_at: datetime | None = None
+    is_watchlist: bool = False
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -35,11 +40,20 @@ class JobIn(BaseModel):
 
 
 class Company(BaseModel):
-    """A tracked ATS job board (a row of ``companies``)."""
+    """A tracked company (a row of ``companies``).
+
+    ``board_token`` is the board slug for Greenhouse/Lever/Ashby, ``tenant/wd_host/site`` for
+    Workday, and a name slug for aggregator-only companies.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     name: str
-    source: BoardSource
+    source: CompanySource
     board_token: str
     active: bool = True
+
+    def workday_parts(self) -> tuple[str, str, str]:
+        """``(tenant, wd_host, site)`` for a Workday company."""
+        tenant, wd_host, site = self.board_token.split("/")
+        return tenant, wd_host, site

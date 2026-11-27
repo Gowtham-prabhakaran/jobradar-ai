@@ -1,0 +1,41 @@
+{
+  "totalCount": 3,
+  "jobs": [
+    {
+      "title": "Generative <b>AI</b> Engineer",
+      "location": "Chennai, Tamil Nadu",
+      "snippet": "&nbsp;...build <b>LLM</b> applications with Python &amp; LangChain for enterprise clients...&nbsp;",
+      "salary": "",
+      "source": "infosys.com",
+      "type": "Full-time",
+      "link": "https://jooble.org/desc/-7012345678901234567?ckey=ai+engineer&rgn=-1&pos=1",
+      "company": "Infosys Limited",
+      "updated": "2026-11-26T00:00:00.0000000",
+      "id": -7012345678901234567
+    },
+    {
+      "title": "Machine Learning Engineer - Remote",
+      "location": "India",
+      "snippet": "Work from home on recommendation models.",
+      "salary": "₹20L - ₹30L",
+      "source": "naukri.com",
+      "type": "",
+      "link": "https://jooble.org/desc/1234567890123456789?ckey=ml",
+      "company": "HCL Technologies Ltd",
+      "updated": "2026-11-25T08:30:12.1234567+00:00",
+      "id": 1234567890123456789
+    },
+    {
+      "title": "LLM Engineer",
+      "location": "Bengaluru, Karnataka",
+      "snippet": "Agents and RAG.",
+      "salary": "",
+      "source": "foundit.in",
+      "type": "Full-time",
+      "link": "https://jooble.org/desc/555?ckey=llm",
+      "company": "",
+      "updated": "",
+      "id": 555
+    }
+  ]
+}

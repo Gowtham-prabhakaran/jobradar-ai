@@ -13,6 +13,8 @@ from jobradar.sources.models import Company, JobIn
 
 # Keeps each RPC payload around 1-2 MB (descriptions are capped at 8,000 chars).
 INSERT_BATCH_SIZE = 200
+# Supabase's PostgREST returns at most 1,000 rows per request by default.
+SELECT_PAGE_SIZE = 1000
 
 RunStatus = Literal["running", "success", "failed"]
 
@@ -42,6 +44,26 @@ def upsert_jobs(jobs: Sequence[JobIn], client: Client | None = None) -> list[str
         response = db.rpc("insert_new_jobs", {"new_jobs": payload}).execute()
         new_ids.extend(str(job_id) for job_id in cast(list[Any], response.data or []))
     return new_ids
+
+
+def known_external_ids(source: str, client: Client | None = None) -> frozenset[str]:
+    """All stored ``external_id`` values for ``source`` (paged: PostgREST caps rows per call)."""
+    db = client or get_supabase()
+    ids: set[str] = set()
+    start = 0
+    while True:
+        response = (
+            db.table("jobs")
+            .select("external_id")
+            .eq("source", source)
+            .range(start, start + SELECT_PAGE_SIZE - 1)
+            .execute()
+        )
+        rows = _rows(response.data)
+        ids.update(str(r["external_id"]) for r in rows)
+        if len(rows) < SELECT_PAGE_SIZE:
+            return frozenset(ids)
+        start += SELECT_PAGE_SIZE
 
 
 def vector_candidates(

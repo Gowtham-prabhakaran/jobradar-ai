@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import httpx
@@ -9,6 +10,8 @@ import httpx
 from jobradar.sources.common import looks_remote, parse_iso_datetime, strip_html
 from jobradar.sources.http import get_json
 from jobradar.sources.models import JobIn
+
+logger = logging.getLogger(__name__)
 
 URL = "https://api.adzuna.com/v1/api/jobs/{country}/search/{page}"
 RESULTS_PER_PAGE = 50
@@ -61,12 +64,15 @@ def search_params(app_id: str, app_key: str, what: str, where: str) -> dict[str,
 def fetch(
     client: httpx.Client,
     *,
-    app_id: str,
-    app_key: str,
+    app_id: str | None,
+    app_key: str | None,
     country: str,
     what: str,
     where: str,
 ) -> list[JobIn]:
+    if not (app_id and app_key):
+        logger.info("Adzuna disabled: no credentials")
+        return []
     jobs: list[JobIn] = []
     params = search_params(app_id, app_key, what, where)
     for page in range(1, MAX_PAGES + 1):

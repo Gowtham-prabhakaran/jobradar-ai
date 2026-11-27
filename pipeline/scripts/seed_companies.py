@@ -13,10 +13,11 @@ from jobradar.db import repo
 
 def main() -> None:
     config = load_companies_config()
-    upserted = repo.upsert_companies(config.companies)
-    deactivated = repo.deactivate_companies_not_in(config.companies)
+    companies = config.to_companies()
+    upserted = repo.upsert_companies(companies)
+    deactivated = repo.deactivate_companies_not_in(companies)
     active = repo.get_active_companies()
-    print(f"Loaded {len(config.companies)} companies from {COMPANIES_FILE.name}")
+    print(f"Loaded {len(companies)} companies from {COMPANIES_FILE.name}")
     print(f"Upserted {upserted}, deactivated {deactivated}, active now {len(active)}")
 
 

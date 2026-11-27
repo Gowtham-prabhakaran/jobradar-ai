@@ -59,6 +59,40 @@ def test_upsert_jobs_batches_and_returns_only_new_ids(monkeypatch: Any) -> None:
     assert first["posted_at"] is None
 
 
+@dataclass
+class FakeTableClient:
+    """Serves ``rows`` through table().select().eq().range().execute(), honouring the range."""
+
+    rows: list[dict[str, Any]]
+    ranges: list[tuple[int, int]] = field(default_factory=list)
+    filters: list[tuple[str, str]] = field(default_factory=list)
+
+    def table(self, _name: str) -> FakeTableClient:
+        return self
+
+    def select(self, _cols: str) -> FakeTableClient:
+        return self
+
+    def eq(self, col: str, value: str) -> FakeTableClient:
+        self.filters.append((col, value))
+        return self
+
+    def range(self, start: int, end: int) -> _Call:
+        self.ranges.append((start, end))
+        return _Call(_Result(self.rows[start : end + 1]))
+
+
+def test_known_external_ids_pages_through_all_rows(monkeypatch: Any) -> None:
+    monkeypatch.setattr(repo, "SELECT_PAGE_SIZE", 2)
+    fake = FakeTableClient(rows=[{"external_id": f"/job/{i}"} for i in range(5)])
+
+    ids = repo.known_external_ids("workday", client=cast(Client, fake))
+
+    assert ids == frozenset(f"/job/{i}" for i in range(5))
+    assert fake.ranges == [(0, 1), (2, 3), (4, 5)]
+    assert fake.filters[0] == ("source", "workday")
+
+
 def test_upsert_jobs_with_no_jobs_makes_no_calls() -> None:
     fake = FakeRpcClient(responses=[])
     assert repo.upsert_jobs([], client=cast(Client, fake)) == []

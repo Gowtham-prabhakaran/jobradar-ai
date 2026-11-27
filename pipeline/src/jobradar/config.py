@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     adzuna_app_key: SecretStr | None = None
     adzuna_country: str = "in"
 
+    # --- Jooble ---
+    jooble_api_key: SecretStr | None = None
+
     # --- Langfuse ---
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
