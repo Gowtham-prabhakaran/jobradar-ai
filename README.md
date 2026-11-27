@@ -98,7 +98,12 @@ uv sync
 uv run python -c "import jobradar"     # sanity check
 uv run python -m jobradar.main --help
 uv run python scripts/seed_companies.py   # load companies.yaml into Supabase (re-run after edits)
+# Put your resume in /resume (git-ignored). --preview prints exactly what Gemini will see.
+uv run python scripts/upload_resume.py ../resume/<file>.pdf --preview
+uv run python scripts/upload_resume.py ../resume/<file>.pdf
 uv run python -m jobradar.main --fetch-only   # fetch + store new jobs; no LLM calls
+uv run python -m jobradar.main --dry-run      # full pipeline, digest printed, nothing sent
+uv run python -m jobradar.main                # full run (what the daily workflow does)
 uv run pytest
 uv run ruff check . && uv run mypy
 ```
@@ -135,7 +140,7 @@ npm run lint && npm run typecheck
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | pipeline | for tracing | Langfuse project keys |
 | `LANGFUSE_HOST` | pipeline | no | Defaults to `https://cloud.langfuse.com` |
 
-In GitHub Actions these are set as repository secrets; no `.env` file exists there.
+In GitHub Actions these are set as repository secrets; no `.env` file exists there. The daily workflow ([`.github/workflows/daily.yml`](.github/workflows/daily.yml), 08:00 IST plus manual dispatch) reads: `GEMINI_API_KEY`, `GEMINI_FAST_MODEL`, `GEMINI_SMART_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and optionally `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`. If a run fails, it sends a Telegram alert with a link to the run.
 
 ## Responsible design
 

@@ -297,30 +297,30 @@ Each fetcher returns `list[JobIn]` (Pydantic model: source, external_id, company
 3. Daily Telegram digest via scheduled GitHub Action
 
 ### Tasks: Feature 1 — Resume Profile & Semantic Filtering
-- [ ] `llm/schemas.py`: Pydantic `ResumeProfile` (skills: list[str], years_by_skill: dict[str, float], domains, seniority: Literal['junior','mid','senior'], target_titles, total_years) and `JobRequirements` (must_have, nice_to_have, min_years, seniority, location_type: Literal['remote','hybrid','onsite','unknown'], domain)
-- [ ] `llm/gemini_client.py`: wrapper around `genai.Client` exposing `structured(prompt, schema, model)` using `GenerateContentConfig(response_mime_type="application/json", response_schema=schema, temperature=0.2)`; `tenacity` retry on 429; sleep `GEMINI_CALL_DELAY_SEC`; increment a call counter; decorated with Langfuse `@observe`
-- [ ] `llm/prompts/parse_resume.v1.md`, `normalize_job.v1.md` — prompts stored as versioned files; `prompt_version` = filename stem
-- [ ] `scripts/upload_resume.py <path.pdf>`: extract text with `pypdf` → strip PII with regex (emails, phone numbers, URLs except GitHub/LinkedIn handles, street addresses) → hash → if hash changed, Gemini parse → build `summary_text` → embed → `upsert_profile`
-- [ ] `embed/embedder.py`: load `BAAI/bge-small-en-v1.5` once; `embed(texts) -> list[list[float]]`, normalised; batch size 32
-- [ ] Rule filter (`graph/nodes.py::rule_filter`): drop jobs whose title matches `exclude_title_keywords` from `companies.yaml` (e.g. "senior staff", "principal", "director", "intern", "sales") or location not in allowed list / not remote
-- [ ] Vector filter: embed new jobs (`title + first 2,000 chars`), store embedding, take top `MAX_NORMALIZE` by cosine similarity to the profile embedding with similarity ≥ 0.45
-- [ ] Normalise those jobs with `GEMINI_FAST_MODEL` → `jobs.normalized` (skip if already present)
+- [x] `llm/schemas.py`: Pydantic `ResumeProfile` (skills: list[str], years_by_skill: dict[str, float], domains, seniority: Literal['junior','mid','senior'], target_titles, total_years) and `JobRequirements` (must_have, nice_to_have, min_years, seniority, location_type: Literal['remote','hybrid','onsite','unknown'], domain)
+- [x] `llm/gemini_client.py`: wrapper around `genai.Client` exposing `structured(prompt, schema, model)` using `GenerateContentConfig(response_mime_type="application/json", response_schema=schema, temperature=0.2)`; `tenacity` retry on 429; sleep `GEMINI_CALL_DELAY_SEC`; increment a call counter; decorated with Langfuse `@observe`
+- [x] `llm/prompts/parse_resume.v1.md`, `normalize_job.v1.md` — prompts stored as versioned files; `prompt_version` = filename stem
+- [x] `scripts/upload_resume.py <path.pdf>`: extract text with `pypdf` → strip PII with regex (emails, phone numbers, URLs except GitHub/LinkedIn handles, street addresses) → hash → if hash changed, Gemini parse → build `summary_text` → embed → `upsert_profile`
+- [x] `embed/embedder.py`: load `BAAI/bge-small-en-v1.5` once; `embed(texts) -> list[list[float]]`, normalised; batch size 32
+- [x] Rule filter (`graph/nodes.py::rule_filter`): drop jobs whose title matches `exclude_title_keywords` from `companies.yaml` (e.g. "senior staff", "principal", "director", "intern", "sales") or location not in allowed list / not remote
+- [x] Vector filter: embed new jobs (`title + first 2,000 chars`), store embedding, take top `MAX_NORMALIZE` by cosine similarity to the profile embedding with similarity ≥ 0.45
+- [x] Normalise those jobs with `GEMINI_FAST_MODEL` → `jobs.normalized` (skip if already present)
 
 ### Tasks: Feature 2 — Gemini Re-ranking
-- [ ] `llm/prompts/rerank.v1.md`: input = ResumeProfile JSON + JobRequirements JSON + title/company; output schema `FitAssessment { llm_score: int 0–100, verdict, matched_skills, missing_skills, summary (≤ 40 words) }`. Instruct the model to penalise seniority mismatch and missing must-haves and to never invent experience
-- [ ] Rerank node: take top `MAX_RERANK` normalised jobs by vector score → `GEMINI_SMART_MODEL` → `save_match`
-- [ ] Final score `= 0.7 * llm_score + 30 * vector_score`, stored in a computed column or at query time
-- [ ] If the Gemini daily quota is exhausted (429 after retries), save remaining matches with `llm_score = null` and continue so the run never fails on quota
+- [x] `llm/prompts/rerank.v1.md`: input = ResumeProfile JSON + JobRequirements JSON + title/company; output schema `FitAssessment { llm_score: int 0–100, verdict, matched_skills, missing_skills, summary (≤ 40 words) }`. Instruct the model to penalise seniority mismatch and missing must-haves and to never invent experience
+- [x] Rerank node: take top `MAX_RERANK` normalised jobs by vector score → `GEMINI_SMART_MODEL` → `save_match`
+- [x] Final score `= 0.7 * llm_score + 30 * vector_score`, stored in a computed column or at query time
+- [x] If the Gemini daily quota is exhausted (429 after retries), save remaining matches with `llm_score = null` and continue so the run never fails on quota
 
 ### Tasks: Feature 3 — Telegram Digest + Scheduling
-- [ ] `graph/build.py`: LangGraph `StateGraph(PipelineState)` with nodes `fetch → dedupe_store → rule_filter → embed_and_vector_filter → normalize → rerank → notify → finalize_run`; conditional edge that skips to `finalize_run` when there are no new jobs
-- [ ] `notify/telegram.py`: `sendMessage` with `parse_mode=HTML`; top 10 un-notified matches with `llm_score ≥ 60`: score, title, company, location, 1-line summary, missing skills, apply link; then `mark_notified`
-- [ ] Send a short "no strong matches today" message when nothing qualifies
-- [ ] Prefix `jobs.is_watchlist` matches with ⭐ in the digest
-- [ ] Credit aggregator sources next to their link ("via Remotive", "via Remote OK") and link to the job URL exactly as stored — both APIs' terms require it (also on the dashboard in Phase 4)
-- [ ] `main.py` CLI: `--fetch-only`, `--dry-run` (no Telegram, no DB writes for matches), default = full run
-- [ ] `.github/workflows/daily.yml`: `on: schedule: - cron: "30 2 * * *"` (08:00 IST) + `workflow_dispatch`; steps: checkout → `astral-sh/setup-uv` → cache `~/.cache/huggingface` and uv cache → `uv sync` → `uv run python -m jobradar.main`; secrets from repo Actions secrets
-- [ ] On failure, the workflow sends a Telegram alert (`if: failure()` step with curl)
+- [x] `graph/build.py`: LangGraph `StateGraph(PipelineState)` with nodes `fetch → dedupe_store → rule_filter → embed_and_vector_filter → normalize → rerank → notify → finalize_run`; conditional edge that skips to `finalize_run` when there are no new jobs
+- [x] `notify/telegram.py`: `sendMessage` with `parse_mode=HTML`; top 10 un-notified matches with `llm_score ≥ 60`: score, title, company, location, 1-line summary, missing skills, apply link; then `mark_notified`
+- [x] Send a short "no strong matches today" message when nothing qualifies
+- [x] Prefix `jobs.is_watchlist` matches with ⭐ in the digest
+- [x] Credit aggregator sources next to their link ("via Remotive", "via Remote OK") and link to the job URL exactly as stored — both APIs' terms require it (also on the dashboard in Phase 4)
+- [x] `main.py` CLI: `--fetch-only`, `--dry-run` (no Telegram, no DB writes for matches), default = full run
+- [x] `.github/workflows/daily.yml`: `on: schedule: - cron: "30 2 * * *"` (08:00 IST) + `workflow_dispatch`; steps: checkout → `astral-sh/setup-uv` → cache `~/.cache/huggingface` and uv cache → `uv sync` → `uv run python -m jobradar.main`; secrets from repo Actions secrets
+- [x] On failure, the workflow sends a Telegram alert (`if: failure()` step with curl)
 
 **✅ Deliverable:** A manual `workflow_dispatch` run completes in under 10 minutes and a Telegram digest with ranked, explained matches arrives on the phone.
 
