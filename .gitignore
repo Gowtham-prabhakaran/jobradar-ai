@@ -25,6 +25,8 @@ out/
 next-env.d.ts
 
 # Local tooling
+.mcp.json
+.claude/
 .superpowers/
 .vercel/
 .DS_Store
