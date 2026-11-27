@@ -1,0 +1,303 @@
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from pydantic import BaseModel, SecretStr
+
+from jobradar.companies_config import CompaniesConfig
+from jobradar.config import Settings
+from jobradar.graph.build import build_graph
+from jobradar.graph.nodes import Deps, MissingProfileError
+from jobradar.llm.gemini_client import GeminiQuotaExhaustedError
+from jobradar.llm.schemas import FitAssessment, JobRequirements
+from jobradar.sources.models import Company, JobIn
+from jobradar.sources.registry import SourceSettings
+
+NOW = datetime(2026, 11, 28, 2, 30, tzinfo=UTC)
+
+JOBS: dict[str, dict[str, Any]] = {
+    "j1": {"title": "LLM Engineer", "location": "Chennai", "remote": False, "sim": 0.80},
+    "j2": {"title": "AI Engineer", "location": "Berlin", "remote": True, "sim": 0.70},
+    "j3": {"title": "ML Engineer", "location": "Hyderabad", "remote": False, "sim": 0.30},
+    "j4": {"title": "Director of AI", "location": "Chennai", "remote": False, "sim": 0.90},
+    "j5": {"title": "Data Scientist", "location": "London", "remote": False, "sim": 0.95},
+}
+
+
+def _settings() -> Settings:
+    return Settings.model_construct(
+        gemini_api_key=SecretStr("k"),
+        gemini_fast_model="fast",
+        gemini_smart_model="smart",
+        gemini_call_delay_sec=0,
+        max_normalize=40,
+        max_rerank=20,
+        supabase_url="x",
+        supabase_service_role_key=SecretStr("s"),
+        telegram_bot_token=SecretStr("t"),
+        telegram_chat_id="1",
+    )
+
+
+COMPANIES = CompaniesConfig(
+    search_queries=["AI engineer"],
+    locations=["Chennai"],
+    exclude_title_keywords=["director"],
+    allowed_locations=["chennai", "hyderabad"],
+    aggregator_company_watchlist=[],
+    companies=[],
+)
+
+
+@dataclass
+class FakeRepo:
+    new_ids: list[str] = field(default_factory=lambda: list(JOBS))
+    profile: dict[str, Any] | None = field(
+        default_factory=lambda: {
+            "parsed": {"skills": ["Python"]},
+            "embedding": "[1.0, 0.0]",
+        }
+    )
+    normalized: dict[str, dict[str, Any]] = field(default_factory=dict)
+    embeddings: dict[str, list[float]] = field(default_factory=dict)
+    matches: dict[str, dict[str, Any]] = field(default_factory=dict)
+    notified: list[str] = field(default_factory=list)
+    finished: dict[str, Any] = field(default_factory=dict)
+    deleted_before: datetime | None = None
+    vector_calls: list[dict[str, Any]] = field(default_factory=list)
+
+    def get_active_companies(self) -> list[Company]:
+        return []
+
+    def known_postings(self, source: str) -> frozenset[tuple[str, str]]:
+        return frozenset()
+
+    def upsert_jobs(self, jobs: Sequence[JobIn]) -> list[str]:
+        return self.new_ids
+
+    def get_jobs(self, ids: Sequence[str], columns: str = "*") -> list[dict[str, Any]]:
+        out = []
+        for i in ids:
+            j = JOBS[i]
+            out.append(
+                {
+                    "id": i,
+                    "title": j["title"],
+                    "location": j["location"],
+                    "remote": j["remote"],
+                    "company_name": "Acme",
+                    "description_text": "Build LLM apps.",
+                    "url": f"https://x/{i}",
+                    "source": "greenhouse",
+                    "is_watchlist": i == "j2",
+                    "normalized": self.normalized.get(i),
+                }
+            )
+        return out
+
+    def set_job_embedding(self, job_id: str, embedding: Sequence[float]) -> None:
+        self.embeddings[job_id] = list(embedding)
+
+    def get_profile(self) -> dict[str, Any] | None:
+        return self.profile
+
+    def vector_candidates(
+        self, embedding: Sequence[float], since: datetime, k: int
+    ) -> list[tuple[str, float]]:
+        self.vector_calls.append({"since": since, "k": k})
+        ranked = sorted(self.embeddings, key=lambda i: -JOBS[i]["sim"])
+        return [(i, JOBS[i]["sim"]) for i in ranked][:k]
+
+    def set_job_normalized(self, job_id: str, normalized: dict[str, Any]) -> None:
+        self.normalized[job_id] = normalized
+
+    def save_match(self, **row: Any) -> dict[str, Any]:
+        self.matches[row["job_id"]] = row
+        return dict(row)
+
+    def unnotified_matches(self, min_llm_score: int, limit: int = 200) -> list[dict[str, Any]]:
+        rows = []
+        for job_id, m in self.matches.items():
+            if (m["llm_score"] or 0) >= min_llm_score and job_id not in self.notified:
+                job = self.get_jobs([job_id])[0]
+                rows.append(
+                    {
+                        "id": job_id,
+                        "llm_score": m["llm_score"],
+                        "vector_score": m["vector_score"],
+                        "reasons": m["reasons"],
+                        "jobs": {
+                            k: job[k]
+                            for k in ("title", "company_name", "location", "url", "source")
+                        }
+                        | {"is_watchlist": job["is_watchlist"]},
+                    }
+                )
+        return rows
+
+    def mark_notified(self, match_ids: Sequence[str]) -> None:
+        self.notified += list(match_ids)
+
+    def delete_stale_jobs(self, cutoff: datetime) -> int:
+        self.deleted_before = cutoff
+        return 7
+
+    def finish_run(self, run_id: str, **kwargs: Any) -> None:
+        self.finished = {"run_id": run_id, **kwargs}
+
+
+class FakeGemini:
+    fast_model = "fast"
+    smart_model = "smart"
+
+    def __init__(self, fail_rerank_after: int | None = None) -> None:
+        self.calls = 0
+        self.prompts: list[tuple[str, str]] = []
+        self.fail_rerank_after = fail_rerank_after
+        self.reranks = 0
+
+    def structured(self, prompt: str, schema: type[BaseModel], *, model: str) -> Any:
+        self.calls += 1
+        self.prompts.append((model, prompt))
+        if schema is JobRequirements:
+            return JobRequirements(
+                must_have=["Python"],
+                nice_to_have=[],
+                min_years=2,
+                seniority="mid",
+                location_type="onsite",
+                domain="AI",
+            )
+        if self.fail_rerank_after is not None and self.reranks >= self.fail_rerank_after:
+            raise GeminiQuotaExhaustedError("quota")
+        self.reranks += 1
+        return FitAssessment(
+            llm_score=82,
+            verdict="strong",
+            matched_skills=["Python"],
+            missing_skills=["AWS"],
+            summary="Good fit.",
+        )
+
+
+def _deps(repo: FakeRepo, gemini: FakeGemini, sent: list[str]) -> Deps:
+    def fetch_jobs(companies: list[Company], settings: SourceSettings) -> list[JobIn]:
+        return [
+            JobIn(source="lever", external_id=str(i), company_name="A", title="t", url="u")
+            for i in range(5)
+        ]
+
+    return Deps(
+        settings=_settings(),
+        companies=COMPANIES,
+        repo=repo,
+        gemini=gemini,
+        embed=lambda texts: [[1.0, 0.0] for _ in texts],
+        fetch_jobs=fetch_jobs,
+        send_telegram=sent.append,
+        now=lambda: NOW,
+    )
+
+
+def _run(deps: Deps, dry_run: bool = False) -> dict[str, Any]:
+    state: dict[str, Any] = build_graph(deps).invoke(
+        {"run_id": "run-1", "dry_run": dry_run, "started_at": NOW.isoformat()}
+    )
+    return state
+
+
+def test_full_run_filters_ranks_notifies_and_finalizes() -> None:
+    repo, gemini = FakeRepo(), FakeGemini()
+    sent: list[str] = []
+    state = _run(_deps(repo, gemini, sent))
+
+    # Rule filter: j4 (director) and j5 (London, onsite) dropped; j2 kept because remote.
+    assert set(repo.embeddings) == {"j1", "j2", "j3"}
+    # Vector filter: j3 (0.30) is below the 0.45 threshold.
+    assert set(state["vector_scores"]) == {"j1", "j2"}
+    assert repo.vector_calls[0] == {"since": NOW, "k": 40}
+    # Normalised with the fast model, ranked with the smart model; prompt_version stored.
+    assert set(repo.normalized) == {"j1", "j2"}
+    assert repo.normalized["j1"]["prompt_version"] == "normalize_job.v1"
+    assert [m for m, _ in gemini.prompts] == ["fast", "fast", "smart", "smart"]
+    assert repo.matches["j1"]["llm_score"] == 82
+    assert repo.matches["j1"]["prompt_version"] == "rerank.v1"
+    assert repo.matches["j1"]["reasons"] == {
+        "matched_skills": ["Python"],
+        "missing_skills": ["AWS"],
+        "summary": "Good fit.",
+    }
+    assert repo.matches["j1"]["vector_score"] == pytest.approx(0.80)
+    # Digest sent (highest final score first; watchlist starred) and marked notified.
+    assert len(sent) == 1 and "LLM Engineer" in sent[0] and "⭐" in sent[0]
+    assert sent[0].index("LLM Engineer") < sent[0].index("AI Engineer")
+    assert set(repo.notified) == {"j1", "j2"}
+    # Finalize: 60-day retention and run counters.
+    assert repo.deleted_before == NOW - timedelta(days=60)
+    assert repo.finished == {
+        "run_id": "run-1",
+        "status": "success",
+        "jobs_fetched": 5,
+        "jobs_new": 5,
+        "jobs_reranked": 2,
+        "gemini_calls": 4,
+    }
+
+
+def test_no_new_jobs_skips_straight_to_finalize() -> None:
+    repo, gemini = FakeRepo(new_ids=[]), FakeGemini()
+    sent: list[str] = []
+    _run(_deps(repo, gemini, sent))
+    assert gemini.calls == 0 and sent == [] and repo.embeddings == {}
+    assert repo.finished["status"] == "success" and repo.finished["jobs_new"] == 0
+
+
+def test_quota_exhaustion_saves_remaining_matches_without_llm_score() -> None:
+    repo, gemini = FakeRepo(), FakeGemini(fail_rerank_after=1)
+    sent: list[str] = []
+    _run(_deps(repo, gemini, sent))
+
+    assert repo.matches["j1"]["llm_score"] == 82
+    assert repo.matches["j2"]["llm_score"] is None
+    assert repo.matches["j2"]["prompt_version"] is None
+    assert repo.finished["status"] == "success"
+    assert repo.finished["jobs_reranked"] == 1
+
+
+def test_dry_run_writes_no_matches_sends_nothing_and_keeps_old_jobs() -> None:
+    repo, gemini = FakeRepo(), FakeGemini()
+    sent: list[str] = []
+    state = _run(_deps(repo, gemini, sent), dry_run=True)
+
+    assert repo.matches == {} and sent == [] and repo.notified == []
+    assert repo.deleted_before is None
+    assert "LLM Engineer" in state["digest"]
+
+
+def test_cached_normalization_with_same_prompt_version_is_reused() -> None:
+    repo, gemini = FakeRepo(), FakeGemini()
+    sent: list[str] = []
+    repo.normalized["j1"] = {
+        "must_have": ["Go"],
+        "nice_to_have": [],
+        "min_years": None,
+        "seniority": "mid",
+        "location_type": "remote",
+        "domain": "x",
+        "prompt_version": "normalize_job.v1",
+    }
+    _run(_deps(repo, gemini, sent))
+    fast_calls = [m for m, _ in gemini.prompts if m == "fast"]
+    assert len(fast_calls) == 1  # only j2 was normalised
+    assert repo.normalized["j1"]["must_have"] == ["Go"]
+
+
+def test_missing_profile_fails_with_a_clear_error() -> None:
+    repo, gemini = FakeRepo(profile=None), FakeGemini()
+    sent: list[str] = []
+    with pytest.raises(MissingProfileError, match="upload_resume"):
+        _run(_deps(repo, gemini, sent))

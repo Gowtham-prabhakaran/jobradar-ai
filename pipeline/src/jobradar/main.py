@@ -1,16 +1,32 @@
-"""CLI entry point: ``uv run python -m jobradar.main [--fetch-only | --dry-run]``."""
+"""CLI entry point: ``uv run python -m jobradar.main [--fetch-only | --dry-run]``.
+
+Default: the full LangGraph pipeline (fetch -> filter -> Gemini rank -> Telegram digest).
+--dry-run: same pipeline, but no matches are written, nothing is sent and no jobs are deleted;
+           the digest is printed instead.
+--fetch-only: fetch and store new jobs; no LLM calls, no notifications.
+"""
 
 from __future__ import annotations
 
 import argparse
 import logging
 from collections.abc import Sequence
+from datetime import UTC, datetime
+from functools import partial
 
-from jobradar.companies_config import CompaniesConfig, load_companies_config
+import httpx
+
+from jobradar.companies_config import load_companies_config
 from jobradar.config import Settings, get_settings
 from jobradar.db import repo
-from jobradar.sources import workday
-from jobradar.sources.registry import SourceSettings, fetch_all
+from jobradar.embed.embedder import embed
+from jobradar.graph.build import build_graph
+from jobradar.graph.nodes import Deps, source_settings
+from jobradar.llm.gemini_client import GeminiClient
+from jobradar.notify.telegram import send_message
+from jobradar.sources.http import safe_error
+from jobradar.sources.registry import fetch_all
+from jobradar.tracing import flush_tracing, init_tracing
 
 logger = logging.getLogger("jobradar")
 
@@ -31,24 +47,11 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def source_settings(settings: Settings, companies: CompaniesConfig) -> SourceSettings:
-    return SourceSettings(
-        search_queries=companies.search_queries,
-        locations=companies.locations,
-        exclude_title_keywords=companies.exclude_title_keywords,
-        watchlist=companies.aggregator_company_watchlist,
-        adzuna_app_id=settings.adzuna_app_id,
-        adzuna_app_key=(
-            settings.adzuna_app_key.get_secret_value() if settings.adzuna_app_key else None
-        ),
-        adzuna_country=settings.adzuna_country,
-        jooble_api_key=(
-            settings.jooble_api_key.get_secret_value() if settings.jooble_api_key else None
-        ),
-        known_workday_keys=frozenset(
-            workday.posting_key(title, path) for path, title in repo.known_postings("workday")
-        ),
-    )
+def describe_error(exc: BaseException) -> str:
+    """Error text for the runs table and logs; HTTP errors never include URLs (keys)."""
+    if isinstance(exc, httpx.HTTPError):
+        return safe_error(exc)
+    return f"{type(exc).__name__}: {exc}"[:500]
 
 
 def run_fetch_only() -> int:
@@ -60,10 +63,10 @@ def run_fetch_only() -> int:
 
     run_id = repo.start_run()
     try:
-        jobs = fetch_all(companies, source_settings(settings, companies_file))
+        jobs = fetch_all(companies, source_settings(settings, companies_file, repo))
         new_ids = repo.upsert_jobs(jobs)
     except Exception as exc:
-        repo.finish_run(run_id, status="failed", error=f"{type(exc).__name__}: {exc}")
+        repo.finish_run(run_id, status="failed", error=describe_error(exc))
         raise
     repo.finish_run(run_id, status="success", jobs_fetched=len(jobs), jobs_new=len(new_ids))
     logger.info(
@@ -76,17 +79,65 @@ def run_fetch_only() -> int:
     return 0
 
 
+def _telegram_sender(settings: Settings) -> partial[None] | None:
+    if not (settings.telegram_bot_token and settings.telegram_chat_id):
+        return None
+    return partial(
+        send_message, settings.telegram_bot_token.get_secret_value(), settings.telegram_chat_id
+    )
+
+
+def run_pipeline(*, dry_run: bool) -> int:
+    settings = get_settings()
+    init_tracing(settings)
+    gemini = GeminiClient(settings, max_calls=settings.max_normalize + settings.max_rerank)
+    deps = Deps(
+        settings=settings,
+        companies=load_companies_config(),
+        repo=repo,
+        gemini=gemini,
+        embed=embed,
+        fetch_jobs=fetch_all,
+        send_telegram=None if dry_run else _telegram_sender(settings),
+        now=lambda: datetime.now(UTC),
+    )
+    started_at = datetime.now(UTC)
+    run_id = repo.start_run()
+    try:
+        state = build_graph(deps).invoke(
+            {"run_id": run_id, "dry_run": dry_run, "started_at": started_at.isoformat()}
+        )
+    except Exception as exc:
+        logger.error("Run %s failed: %s", run_id, describe_error(exc))
+        repo.finish_run(
+            run_id, status="failed", gemini_calls=gemini.calls, error=describe_error(exc)
+        )
+        raise
+    finally:
+        flush_tracing()
+    logger.info(
+        "Run %s: fetched %d, new %d, re-ranked %d, notified %d, Gemini calls %d, deleted %d",
+        run_id,
+        state.get("jobs_fetched", 0),
+        len(state.get("new_job_ids", [])),
+        state.get("reranked", 0),
+        state.get("notified", 0),
+        gemini.calls,
+        state.get("deleted_old_jobs", 0),
+    )
+    if dry_run:
+        print("\n--- Digest preview (not sent) ---\n" + state.get("digest", "(no new jobs)"))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-
     if args.fetch_only:
         return run_fetch_only()
-    # The full LangGraph pipeline (and --dry-run) is built in Phase 3.
-    logger.error("Only --fetch-only is implemented so far (full pipeline arrives in Phase 3).")
-    return 2
+    return run_pipeline(dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

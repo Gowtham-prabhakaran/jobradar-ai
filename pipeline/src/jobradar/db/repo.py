@@ -15,6 +15,8 @@ from jobradar.sources.models import Company, JobIn
 INSERT_BATCH_SIZE = 200
 # Supabase's PostgREST returns at most 1,000 rows per request by default.
 SELECT_PAGE_SIZE = 1000
+# ids per `in.(...)` filter; keeps request URLs well under server limits.
+ID_CHUNK = 150
 
 RunStatus = Literal["running", "success", "failed"]
 
@@ -67,6 +69,65 @@ def known_postings(source: str, client: Client | None = None) -> frozenset[tuple
         if len(rows) < SELECT_PAGE_SIZE:
             return frozenset(postings)
         start += SELECT_PAGE_SIZE
+
+
+def get_jobs(
+    ids: Sequence[str], columns: str = "*", client: Client | None = None
+) -> list[dict[str, Any]]:
+    """Rows of ``jobs`` for ``ids`` (any order), selecting ``columns``."""
+    db = client or get_supabase()
+    rows: list[dict[str, Any]] = []
+    for chunk in _chunks(list(ids), ID_CHUNK):
+        rows += _rows(db.table("jobs").select(columns).in_("id", list(chunk)).execute().data)
+    return rows
+
+
+def set_job_embedding(
+    job_id: str, embedding: Sequence[float], client: Client | None = None
+) -> None:
+    db = client or get_supabase()
+    db.table("jobs").update({"embedding": list(embedding)}).eq("id", job_id).execute()
+
+
+def set_job_normalized(
+    job_id: str, normalized: dict[str, Any], client: Client | None = None
+) -> None:
+    db = client or get_supabase()
+    db.table("jobs").update({"normalized": normalized}).eq("id", job_id).execute()
+
+
+def delete_stale_jobs(cutoff: datetime, client: Client | None = None) -> int:
+    """Delete jobs first seen before ``cutoff`` that have no match and no eval label."""
+    db = client or get_supabase()
+    old_ids: list[str] = []
+    start = 0
+    while True:
+        rows = _rows(
+            db.table("jobs")
+            .select("id")
+            .lt("first_seen_at", cutoff.isoformat())
+            .order("first_seen_at")
+            .range(start, start + SELECT_PAGE_SIZE - 1)
+            .execute()
+            .data
+        )
+        old_ids += [str(r["id"]) for r in rows]
+        if len(rows) < SELECT_PAGE_SIZE:
+            break
+        start += SELECT_PAGE_SIZE
+    deleted = 0
+    for chunk in _chunks(old_ids, ID_CHUNK):
+        ids = list(chunk)
+        keep = {
+            str(r["job_id"])
+            for table in ("matches", "eval_labels")
+            for r in _rows(db.table(table).select("job_id").in_("job_id", ids).execute().data)
+        }
+        stale = [i for i in ids if i not in keep]
+        if stale:
+            db.table("jobs").delete().in_("id", stale).execute()
+            deleted += len(stale)
+    return deleted
 
 
 def vector_candidates(
@@ -175,6 +236,26 @@ def save_match(
     }
     response = db.table("matches").upsert(row, on_conflict="job_id").execute()
     return _rows(response.data)[0]
+
+
+def unnotified_matches(
+    min_llm_score: int, limit: int = 200, client: Client | None = None
+) -> list[dict[str, Any]]:
+    """Matches not yet sent to Telegram with ``llm_score >= min_llm_score``, with their job."""
+    db = client or get_supabase()
+    response = (
+        db.table("matches")
+        .select(
+            "id, llm_score, vector_score, reasons, "
+            "jobs(title, company_name, location, url, source, is_watchlist)"
+        )
+        .eq("notified", False)
+        .gte("llm_score", min_llm_score)
+        .order("llm_score", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    return _rows(response.data)
 
 
 def mark_notified(match_ids: Sequence[str], client: Client | None = None) -> None:
