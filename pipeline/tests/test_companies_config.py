@@ -27,6 +27,12 @@ def test_companies_yaml_is_valid() -> None:
         "intern",
         "sales",
         "manager",
+        "account executive",
+        "client partner",
+        "people partner",
+        "recruiter",
+        "consultant",
+        "lead generation",
     ]
     assert {"Infosys", "HCLTech", "Walmart"} <= set(config.aggregator_company_watchlist)
 
@@ -49,3 +55,9 @@ def test_board_entry_requires_token() -> None:
 def test_aggregator_only_token_is_name_slug() -> None:
     entry = CompanyEntry(name="Walmart Global Tech", source="aggregator_only")
     assert entry.to_company().board_token == "walmart-global-tech"
+
+
+def test_default_vector_threshold_is_calibrated() -> None:
+    from jobradar.config import Settings
+
+    assert Settings.model_fields["vector_min_similarity"].default == 0.68

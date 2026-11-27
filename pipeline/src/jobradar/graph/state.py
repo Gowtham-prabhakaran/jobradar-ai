@@ -11,7 +11,8 @@ class PipelineState(TypedDict, total=False):
     # Inputs
     run_id: str
     dry_run: bool
-    started_at: str  # ISO timestamp; jobs first seen since then are this run's new jobs
+    started_at: str  # ISO timestamp of the run start
+    backfill_since: str  # ISO timestamp; also rank stored, unmatched jobs first seen since then
     # fetch / dedupe_store
     jobs: list[JobIn]
     jobs_fetched: int

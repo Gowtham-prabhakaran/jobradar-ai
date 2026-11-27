@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
@@ -17,6 +18,8 @@ INSERT_BATCH_SIZE = 200
 SELECT_PAGE_SIZE = 1000
 # ids per `in.(...)` filter; keeps request URLs well under server limits.
 ID_CHUNK = 150
+# Concurrent single-row UPDATEs when storing embeddings (a backfill can embed ~1,500 jobs).
+EMBEDDING_WRITERS = 8
 
 RunStatus = Literal["running", "success", "failed"]
 
@@ -82,11 +85,42 @@ def get_jobs(
     return rows
 
 
-def set_job_embedding(
-    job_id: str, embedding: Sequence[float], client: Client | None = None
-) -> None:
+def set_job_embeddings(embeddings: dict[str, list[float]], client: Client | None = None) -> None:
+    """Store embeddings for many jobs (one UPDATE per job, sent concurrently)."""
     db = client or get_supabase()
-    db.table("jobs").update({"embedding": list(embedding)}).eq("id", job_id).execute()
+
+    def update(item: tuple[str, list[float]]) -> None:
+        job_id, vector = item
+        db.table("jobs").update({"embedding": vector}).eq("id", job_id).execute()
+
+    with ThreadPoolExecutor(max_workers=EMBEDDING_WRITERS) as pool:
+        list(pool.map(update, embeddings.items()))
+
+
+def unmatched_job_ids(since: datetime, client: Client | None = None) -> list[str]:
+    """Jobs first seen at or after ``since`` that have no match yet (for --backfill-days)."""
+    db = client or get_supabase()
+    ids: list[str] = []
+    start = 0
+    while True:
+        rows = _rows(
+            db.table("jobs")
+            .select("id")
+            .gte("first_seen_at", since.isoformat())
+            .order("first_seen_at")
+            .range(start, start + SELECT_PAGE_SIZE - 1)
+            .execute()
+            .data
+        )
+        ids += [str(r["id"]) for r in rows]
+        if len(rows) < SELECT_PAGE_SIZE:
+            break
+        start += SELECT_PAGE_SIZE
+    matched: set[str] = set()
+    for chunk in _chunks(ids, ID_CHUNK):
+        rows = _rows(db.table("matches").select("job_id").in_("job_id", list(chunk)).execute().data)
+        matched.update(str(r["job_id"]) for r in rows)
+    return [i for i in ids if i not in matched]
 
 
 def set_job_normalized(

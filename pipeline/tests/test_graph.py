@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -22,7 +23,7 @@ NOW = datetime(2026, 11, 28, 2, 30, tzinfo=UTC)
 JOBS: dict[str, dict[str, Any]] = {
     "j1": {"title": "LLM Engineer", "location": "Chennai", "remote": False, "sim": 0.80},
     "j2": {"title": "AI Engineer", "location": "Berlin", "remote": True, "sim": 0.70},
-    "j3": {"title": "ML Engineer", "location": "Hyderabad", "remote": False, "sim": 0.30},
+    "j3": {"title": "ML Engineer", "location": "Hyderabad", "remote": False, "sim": 0.66},
     "j4": {"title": "Director of AI", "location": "Chennai", "remote": False, "sim": 0.90},
     "j5": {"title": "Data Scientist", "location": "London", "remote": False, "sim": 0.95},
 }
@@ -36,6 +37,7 @@ def _settings() -> Settings:
         gemini_call_delay_sec=0,
         max_normalize=40,
         max_rerank=20,
+        vector_min_similarity=0.68,
         supabase_url="x",
         supabase_service_role_key=SecretStr("s"),
         telegram_bot_token=SecretStr("t"),
@@ -68,7 +70,8 @@ class FakeRepo:
     notified: list[str] = field(default_factory=list)
     finished: dict[str, Any] = field(default_factory=dict)
     deleted_before: datetime | None = None
-    vector_calls: list[dict[str, Any]] = field(default_factory=list)
+    backfill_ids: list[str] = field(default_factory=list)
+    unmatched_calls: list[datetime] = field(default_factory=list)
 
     def get_active_companies(self) -> list[Company]:
         return []
@@ -99,18 +102,15 @@ class FakeRepo:
             )
         return out
 
-    def set_job_embedding(self, job_id: str, embedding: Sequence[float]) -> None:
-        self.embeddings[job_id] = list(embedding)
+    def set_job_embeddings(self, embeddings: dict[str, list[float]]) -> None:
+        self.embeddings.update(embeddings)
+
+    def unmatched_job_ids(self, since: datetime) -> list[str]:
+        self.unmatched_calls.append(since)
+        return [i for i in self.backfill_ids if i not in self.matches]
 
     def get_profile(self) -> dict[str, Any] | None:
         return self.profile
-
-    def vector_candidates(
-        self, embedding: Sequence[float], since: datetime, k: int
-    ) -> list[tuple[str, float]]:
-        self.vector_calls.append({"since": since, "k": k})
-        ranked = sorted(self.embeddings, key=lambda i: -JOBS[i]["sim"])
-        return [(i, JOBS[i]["sim"]) for i in ranked][:k]
 
     def set_job_normalized(self, job_id: str, normalized: dict[str, Any]) -> None:
         self.normalized[job_id] = normalized
@@ -196,17 +196,30 @@ def _deps(repo: FakeRepo, gemini: FakeGemini, sent: list[str]) -> Deps:
         companies=COMPANIES,
         repo=repo,
         gemini=gemini,
-        embed=lambda texts: [[1.0, 0.0] for _ in texts],
+        embed=fake_embed,
         fetch_jobs=fetch_jobs,
         send_telegram=sent.append,
         now=lambda: NOW,
     )
 
 
-def _run(deps: Deps, dry_run: bool = False) -> dict[str, Any]:
-    state: dict[str, Any] = build_graph(deps).invoke(
-        {"run_id": "run-1", "dry_run": dry_run, "started_at": NOW.isoformat()}
-    )
+def fake_embed(texts: Sequence[str]) -> list[list[float]]:
+    """Unit vectors whose cosine with the profile [1, 0] equals each job's ``sim``."""
+    sims = {j["title"]: j["sim"] for j in JOBS.values()}
+    out = []
+    for text in texts:
+        sim = sims[text.split("\n", 1)[0]]
+        out.append([sim, math.sqrt(1 - sim * sim)])
+    return out
+
+
+def _run(
+    deps: Deps, dry_run: bool = False, backfill_since: datetime | None = None
+) -> dict[str, Any]:
+    inputs: dict[str, Any] = {"run_id": "run-1", "dry_run": dry_run, "started_at": NOW.isoformat()}
+    if backfill_since:
+        inputs["backfill_since"] = backfill_since.isoformat()
+    state: dict[str, Any] = build_graph(deps).invoke(inputs)
     return state
 
 
@@ -217,9 +230,10 @@ def test_full_run_filters_ranks_notifies_and_finalizes() -> None:
 
     # Rule filter: j4 (director) and j5 (London, onsite) dropped; j2 kept because remote.
     assert set(repo.embeddings) == {"j1", "j2", "j3"}
-    # Vector filter: j3 (0.30) is below the 0.45 threshold.
+    # Vector filter: j3 (0.66) is just below the 0.68 threshold; scores are exact cosines.
     assert set(state["vector_scores"]) == {"j1", "j2"}
-    assert repo.vector_calls[0] == {"since": NOW, "k": 40}
+    assert state["vector_scores"]["j1"] == pytest.approx(0.80)
+    assert repo.unmatched_calls == []  # not a backfill
     # Normalised with the fast model, ranked with the smart model; prompt_version stored.
     assert set(repo.normalized) == {"j1", "j2"}
     assert repo.normalized["j1"]["prompt_version"] == "normalize_job.v1"
@@ -294,6 +308,28 @@ def test_cached_normalization_with_same_prompt_version_is_reused() -> None:
     fast_calls = [m for m, _ in gemini.prompts if m == "fast"]
     assert len(fast_calls) == 1  # only j2 was normalised
     assert repo.normalized["j1"]["must_have"] == ["Go"]
+
+
+def test_backfill_ranks_stored_unmatched_jobs_even_without_new_jobs() -> None:
+    repo, gemini = FakeRepo(new_ids=[], backfill_ids=["j1", "j2", "j4"]), FakeGemini()
+    sent: list[str] = []
+    since = NOW - timedelta(days=7)
+
+    _run(_deps(repo, gemini, sent), backfill_since=since)
+
+    assert repo.unmatched_calls == [since]
+    assert set(repo.matches) == {"j1", "j2"}  # j4 still fails the rule filter
+    assert len(sent) == 1 and "LLM Engineer" in sent[0]
+    assert repo.finished["jobs_new"] == 0 and repo.finished["jobs_reranked"] == 2
+
+
+def test_top_k_cap_keeps_the_most_similar_jobs() -> None:
+    repo, gemini = FakeRepo(), FakeGemini()
+    sent: list[str] = []
+    deps = _deps(repo, gemini, sent)
+    deps.settings = deps.settings.model_copy(update={"max_normalize": 1})
+    state = _run(deps)
+    assert set(state["vector_scores"]) == {"j1"}
 
 
 def test_missing_profile_fails_with_a_clear_error() -> None:

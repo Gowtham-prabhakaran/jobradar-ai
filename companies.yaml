@@ -29,6 +29,13 @@ exclude_title_keywords:
   - intern
   - sales
   - manager
+  # Non-engineering roles that otherwise score ~0.64 similarity (owner-approved, Phase 3).
+  - account executive
+  - client partner
+  - people partner
+  - recruiter
+  - consultant
+  - lead generation
 
 # Rule filter (Phase 3): keep jobs whose location mentions one of these, or that are remote.
 allowed_locations:

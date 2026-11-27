@@ -30,7 +30,6 @@ from jobradar.tracing import traced
 
 logger = logging.getLogger(__name__)
 
-VECTOR_THRESHOLD = 0.45
 EMBED_DESCRIPTION_CHARS = 2000
 DIGEST_MIN_SCORE = 60
 DIGEST_SIZE = 10
@@ -48,11 +47,9 @@ class Repo(Protocol):
     def known_postings(self, source: str) -> frozenset[tuple[str, str]]: ...
     def upsert_jobs(self, jobs: Sequence[JobIn]) -> list[str]: ...
     def get_jobs(self, ids: Sequence[str], columns: str = ...) -> list[dict[str, Any]]: ...
-    def set_job_embedding(self, job_id: str, embedding: Sequence[float]) -> None: ...
+    def set_job_embeddings(self, embeddings: dict[str, list[float]]) -> None: ...
+    def unmatched_job_ids(self, since: datetime) -> list[str]: ...
     def get_profile(self) -> dict[str, Any] | None: ...
-    def vector_candidates(
-        self, embedding: Sequence[float], since: datetime, k: int
-    ) -> list[tuple[str, float]]: ...
     def set_job_normalized(self, job_id: str, normalized: dict[str, Any]) -> None: ...
     def save_match(
         self,
@@ -139,12 +136,20 @@ def dedupe_store(state: PipelineState, deps: Deps) -> PipelineState:
 
 
 def route_after_store(state: PipelineState) -> str:
-    return "rule_filter" if state.get("new_job_ids") else "finalize_run"
+    has_work = state.get("new_job_ids") or state.get("backfill_since")
+    return "rule_filter" if has_work else "finalize_run"
 
 
 @traced("rule_filter")
 def rule_filter(state: PipelineState, deps: Deps) -> PipelineState:
-    rows = deps.repo.get_jobs(state.get("new_job_ids", []), "id, title, location, remote")
+    ids = list(state.get("new_job_ids", []))
+    if state.get("backfill_since"):
+        # One-time backfill: also rank stored jobs from the window that were never matched.
+        since = datetime.fromisoformat(state["backfill_since"])
+        backlog = deps.repo.unmatched_job_ids(since)
+        ids = list(dict.fromkeys(ids + backlog))
+        logger.info("Backfill: %d unmatched stored jobs since %s", len(backlog), since.date())
+    rows = deps.repo.get_jobs(ids, "id, title, location, remote")
     keep = [
         str(r["id"])
         for r in rows
@@ -156,37 +161,44 @@ def rule_filter(state: PipelineState, deps: Deps) -> PipelineState:
             deps.companies.allowed_locations,
         )
     ]
-    logger.info("Rule filter kept %d of %d new jobs", len(keep), len(rows))
+    logger.info("Rule filter kept %d of %d jobs", len(keep), len(rows))
     return {"candidate_ids": keep}
 
 
 @traced("embed_and_vector_filter", as_type="retriever")
 def embed_and_vector_filter(state: PipelineState, deps: Deps) -> PipelineState:
-    ids = state.get("candidate_ids", [])
-    rows = deps.repo.get_jobs(ids, "id, title, description_text") if ids else []
-    if rows:
-        texts = [
-            f"{r['title']}\n{(r.get('description_text') or '')[:EMBED_DESCRIPTION_CHARS]}"
-            for r in rows
-        ]
-        for row, vector in zip(rows, deps.embed(texts), strict=True):
-            deps.repo.set_job_embedding(str(row["id"]), vector)
-
     profile = deps.repo.get_profile()
     if not profile or not profile.get("embedding"):
         raise MissingProfileError("No resume profile: run scripts/upload_resume.py first")
+    ids = state.get("candidate_ids", [])
+    rows = deps.repo.get_jobs(ids, "id, title, description_text") if ids else []
     if not rows:
         return {"vector_scores": {}}
-    since = datetime.fromisoformat(state["started_at"])
-    ranked = deps.repo.vector_candidates(
-        parse_vector(profile["embedding"]), since, deps.settings.max_normalize
+
+    texts = [
+        f"{r['title']}\n{(r.get('description_text') or '')[:EMBED_DESCRIPTION_CHARS]}" for r in rows
+    ]
+    vectors = deps.embed(texts)
+    deps.repo.set_job_embeddings(
+        {str(row["id"]): vector for row, vector in zip(rows, vectors, strict=True)}
     )
-    scores = {job_id: sim for job_id, sim in ranked if sim >= VECTOR_THRESHOLD}
+    # DECISION: cosine is computed here over exactly this run's candidates (vectors are
+    # unit-length, so cosine == dot product). Same maths as the match_jobs RPC, but exact and it
+    # never re-ranks jobs from earlier runs, which a time-window RPC query would during a backfill.
+    profile_vector = parse_vector(profile["embedding"])
+    sims = {
+        str(row["id"]): sum(a * b for a, b in zip(vector, profile_vector, strict=True))
+        for row, vector in zip(rows, vectors, strict=True)
+    }
+    threshold = deps.settings.vector_min_similarity
+    top = _by_score(sims)[: deps.settings.max_normalize]
+    scores = {job_id: sims[job_id] for job_id in top if sims[job_id] >= threshold}
     logger.info(
-        "Vector filter kept %d of %d candidates (>= %.2f)",
+        "Vector filter kept %d of %d candidates (>= %.2f, top %d)",
         len(scores),
         len(rows),
-        VECTOR_THRESHOLD,
+        threshold,
+        deps.settings.max_normalize,
     )
     return {"vector_scores": scores}
 

@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     gemini_call_delay_sec: float = Field(default=4.0, ge=0)
     max_normalize: int = Field(default=40, ge=0)
     max_rerank: int = Field(default=20, ge=0)
+    # DECISION: 0.68, not PLAN.md's 0.45. bge-small scores every rule-passing job >= 0.50
+    # against the profile (measured median 0.67), so 0.45 filtered nothing. Owner-approved.
+    vector_min_similarity: float = Field(default=0.68, ge=0, le=1)
 
     # --- Supabase ---
     supabase_url: str

@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import logging
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 import httpx
@@ -22,6 +22,7 @@ from jobradar.db import repo
 from jobradar.embed.embedder import embed
 from jobradar.graph.build import build_graph
 from jobradar.graph.nodes import Deps, source_settings
+from jobradar.graph.state import PipelineState
 from jobradar.llm.gemini_client import GeminiClient
 from jobradar.notify.telegram import send_message
 from jobradar.sources.http import safe_error
@@ -43,6 +44,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="Run the full pipeline without sending Telegram or writing matches.",
+    )
+    parser.add_argument(
+        "--backfill-days",
+        type=int,
+        metavar="N",
+        help="Also rank stored jobs first seen in the last N days that have no match yet "
+        "(one-time catch-up; same filters and Gemini cap).",
     )
     return parser
 
@@ -87,7 +95,7 @@ def _telegram_sender(settings: Settings) -> partial[None] | None:
     )
 
 
-def run_pipeline(*, dry_run: bool) -> int:
+def run_pipeline(*, dry_run: bool, backfill_days: int | None = None) -> int:
     settings = get_settings()
     init_tracing(settings)
     gemini = GeminiClient(settings, max_calls=settings.max_normalize + settings.max_rerank)
@@ -102,11 +110,17 @@ def run_pipeline(*, dry_run: bool) -> int:
         now=lambda: datetime.now(UTC),
     )
     started_at = datetime.now(UTC)
+    inputs: PipelineState = {
+        "run_id": "",
+        "dry_run": dry_run,
+        "started_at": started_at.isoformat(),
+    }
+    if backfill_days:
+        inputs["backfill_since"] = (started_at - timedelta(days=backfill_days)).isoformat()
     run_id = repo.start_run()
+    inputs["run_id"] = run_id
     try:
-        state = build_graph(deps).invoke(
-            {"run_id": run_id, "dry_run": dry_run, "started_at": started_at.isoformat()}
-        )
+        state = build_graph(deps).invoke(inputs)
     except Exception as exc:
         logger.error("Run %s failed: %s", run_id, describe_error(exc))
         repo.finish_run(
@@ -136,8 +150,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
     if args.fetch_only:
+        if args.backfill_days:
+            build_parser().error("--backfill-days cannot be used with --fetch-only")
         return run_fetch_only()
-    return run_pipeline(dry_run=args.dry_run)
+    if args.backfill_days is not None and args.backfill_days < 1:
+        build_parser().error("--backfill-days must be at least 1")
+    return run_pipeline(dry_run=args.dry_run, backfill_days=args.backfill_days)
 
 
 if __name__ == "__main__":
