@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+import pytest
+from google.genai import errors
+from pydantic import BaseModel, Field, SecretStr
+
+from jobradar.config import Settings
+from jobradar.llm.gemini_client import (
+    GeminiBudgetExceeded,
+    GeminiClient,
+    GeminiError,
+    GeminiNotConfigured,
+    GeminiQuotaExhausted,
+)
+
+
+class Answer(BaseModel):
+    score: int = Field(ge=0, le=100)
+    note: str
+
+
+@dataclass
+class _Response:
+    text: str
+
+
+@dataclass
+class FakeModels:
+    """Plays back a script of responses/exceptions for generate_content."""
+
+    script: list[Any]
+    calls: list[dict[str, Any]] = field(default_factory=list)
+
+    def generate_content(self, *, model: str, contents: Any, config: Any) -> _Response:
+        self.calls.append({"model": model, "contents": contents, "config": config})
+        item = self.script.pop(0)
+        if isinstance(item, BaseException):
+            raise item
+        return _Response(item)
+
+
+@dataclass
+class FakeGenai:
+    models: FakeModels
+
+
+def _settings(**overrides: Any) -> Settings:
+    base: dict[str, Any] = {
+        "gemini_api_key": SecretStr("k"),
+        "gemini_fast_model": "fast-model",
+        "gemini_smart_model": "smart-model",
+        "gemini_call_delay_sec": 4.0,
+        "supabase_url": "https://x.supabase.co",
+        "supabase_service_role_key": SecretStr("s"),
+    }
+    base.update(overrides)
+    return Settings.model_construct(**base)
+
+
+def _quota_error() -> errors.ClientError:
+    return errors.ClientError(
+        429, {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED"}}
+    )
+
+
+def _client(script: list[Any], **kwargs: Any) -> tuple[GeminiClient, FakeModels, list[float]]:
+    models = FakeModels(script)
+    sleeps: list[float] = []
+    client = GeminiClient(
+        _settings(), genai_client=FakeGenai(models), sleep=sleeps.append, **kwargs
+    )
+    return client, models, sleeps
+
+
+def test_structured_parses_json_into_schema_with_low_temperature() -> None:
+    client, models, _ = _client(['{"score": 80, "note": "ok"}'])
+
+    result = client.structured("prompt text", Answer, model=client.fast_model)
+
+    assert result == Answer(score=80, note="ok")
+    call = models.calls[0]
+    assert call["model"] == "fast-model"
+    assert call["contents"] == "prompt text"
+    assert call["config"].response_mime_type == "application/json"
+    assert call["config"].response_schema is Answer
+    assert call["config"].temperature == 0.2
+    assert client.calls == 1
+
+
+def test_calls_are_spaced_by_the_configured_delay() -> None:
+    client, _, sleeps = _client(['{"score": 1, "note": "a"}', '{"score": 2, "note": "b"}'])
+    client.structured("p", Answer, model=client.smart_model)
+    client.structured("p", Answer, model=client.smart_model)
+    assert sleeps == [4.0]  # no wait before the first call
+
+
+def test_429_is_retried_then_succeeds() -> None:
+    client, models, _ = _client([_quota_error(), '{"score": 5, "note": "x"}'], retry_wait=0)
+    assert client.structured("p", Answer, model=client.fast_model).score == 5
+    assert len(models.calls) == 2
+    assert client.calls == 2  # every request counts against the free-tier quota
+
+
+def test_persistent_429_raises_quota_exhausted_and_stops_further_calls() -> None:
+    client, models, _ = _client([_quota_error()] * 4, retry_wait=0)
+
+    with pytest.raises(GeminiQuotaExhausted):
+        client.structured("p", Answer, model=client.fast_model)
+    attempts = len(models.calls)
+    assert attempts == 4
+    assert client.quota_exhausted
+
+    with pytest.raises(GeminiQuotaExhausted):
+        client.structured("p", Answer, model=client.fast_model)
+    assert len(models.calls) == attempts  # circuit is open: no new request
+
+
+def test_budget_caps_the_number_of_requests() -> None:
+    client, models, _ = _client(['{"score": 1, "note": "a"}'] * 3, max_calls=2)
+    client.structured("p", Answer, model=client.fast_model)
+    client.structured("p", Answer, model=client.fast_model)
+    with pytest.raises(GeminiBudgetExceeded):
+        client.structured("p", Answer, model=client.fast_model)
+    assert len(models.calls) == 2
+
+
+def test_invalid_output_raises_gemini_error() -> None:
+    client, _, _ = _client(['{"score": 150, "note": "x"}'])
+    with pytest.raises(GeminiError):
+        client.structured("p", Answer, model=client.fast_model)
+
+
+def test_non_retryable_client_error_is_not_retried() -> None:
+    bad = errors.ClientError(400, {"error": {"code": 400, "message": "bad", "status": "INVALID"}})
+    client, models, _ = _client([bad], retry_wait=0)
+    with pytest.raises(GeminiError):
+        client.structured("p", Answer, model=client.fast_model)
+    assert len(models.calls) == 1
+
+
+@pytest.mark.parametrize("missing", ["gemini_api_key", "gemini_fast_model", "gemini_smart_model"])
+def test_missing_settings_raise_a_clear_error(missing: str) -> None:
+    with pytest.raises(GeminiNotConfigured, match=missing.upper()):
+        GeminiClient(_settings(**{missing: None}), genai_client=FakeGenai(FakeModels([])))
