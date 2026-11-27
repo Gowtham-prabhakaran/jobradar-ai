@@ -69,6 +69,7 @@ def _quota_error() -> errors.ClientError:
 def _client(script: list[Any], **kwargs: Any) -> tuple[GeminiClient, FakeModels, list[float]]:
     models = FakeModels(script)
     sleeps: list[float] = []
+    kwargs.setdefault("clock", lambda: 0.0)  # frozen clock unless a test drives time itself
     client = GeminiClient(
         _settings(), genai_client=FakeGenai(models), sleep=sleeps.append, **kwargs
     )
@@ -95,6 +96,39 @@ def test_calls_are_spaced_by_the_configured_delay() -> None:
     client.structured("p", Answer, model=client.smart_model)
     client.structured("p", Answer, model=client.smart_model)
     assert sleeps == [4.0]  # no wait before the first call
+
+
+def test_pacing_counts_from_the_previous_call_start() -> None:
+    """A slow call already used up the gap, so the next one need not wait the full delay."""
+    now = [100.0]
+    client, models, sleeps = _client(['{"score": 1, "note": "a"}'] * 3, clock=lambda: now[0])
+    client.structured("p", Answer, model=client.smart_model)  # starts at t=100
+    now[0] = 110.0  # 10 s later: more than the 4 s gap
+    client.structured("p", Answer, model=client.smart_model)
+    now[0] = 111.5  # 1.5 s after the previous start
+    client.structured("p", Answer, model=client.smart_model)
+    assert sleeps == [pytest.approx(2.5)]
+    assert len(models.calls) == 3
+
+
+def test_timeouts_are_retried_then_succeed() -> None:
+    client, models, _ = _client([TimeoutError("read timed out"), '{"score": 7, "note": "x"}'],
+                                retry_wait=0)  # fmt: skip
+    assert client.structured("p", Answer, model=client.fast_model).score == 7
+    assert len(models.calls) == 2
+
+
+def test_persistent_network_errors_become_gemini_error_not_a_crash() -> None:
+    client, models, _ = _client([TimeoutError("read timed out")] * 4, retry_wait=0)
+    with pytest.raises(GeminiError, match="TimeoutError"):
+        client.structured("p", Answer, model=client.fast_model)
+    assert len(models.calls) == 4
+    assert not client.quota_exhausted  # a slow network is not an exhausted quota
+
+
+def test_real_client_gets_a_request_timeout() -> None:
+    client = GeminiClient(_settings())
+    assert client.request_timeout_ms == 60_000
 
 
 def test_429_is_retried_then_succeeds() -> None:
