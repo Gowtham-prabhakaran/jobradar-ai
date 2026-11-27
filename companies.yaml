@@ -1,0 +1,73 @@
+# Tracked job boards and search settings for JobRadar AI.
+# Board tokens are the slug in each ATS's public URL (verified live on 2026-11-27):
+#   greenhouse: boards.greenhouse.io/<token>   lever: jobs.lever.co/<token>
+#   ashby: jobs.ashbyhq.com/<token>
+# After editing, run: uv run python scripts/seed_companies.py   (from /pipeline)
+
+companies:
+  # --- AI labs and AI-native product companies (Ashby) ---
+  - { name: Sarvam AI, source: ashby, board_token: sarvam }
+  - { name: OpenAI, source: ashby, board_token: openai }
+  - { name: ElevenLabs, source: ashby, board_token: elevenlabs }
+  - { name: Composio, source: ashby, board_token: composio }
+  - { name: Atlan, source: ashby, board_token: atlan }
+  - { name: Notion, source: ashby, board_token: notion }
+  - { name: Cohere, source: ashby, board_token: cohere }
+  - { name: LangChain, source: ashby, board_token: langchain }
+  - { name: Perplexity, source: ashby, board_token: perplexity }
+
+  # --- Product and data/AI platform companies with India offices (Greenhouse) ---
+  - { name: Anthropic, source: greenhouse, board_token: anthropic }
+  - { name: Databricks, source: greenhouse, board_token: databricks }
+  - { name: Glean, source: greenhouse, board_token: gleanwork }
+  - { name: Observe.AI, source: greenhouse, board_token: observeai }
+  - { name: Sigmoid, source: greenhouse, board_token: sigmoid }
+  - { name: MongoDB, source: greenhouse, board_token: mongodb }
+  - { name: Elastic, source: greenhouse, board_token: elastic }
+  - { name: Okta, source: greenhouse, board_token: okta }
+  - { name: Zscaler, source: greenhouse, board_token: zscaler }
+  - { name: Rubrik, source: greenhouse, board_token: rubrik }
+  - { name: Druva, source: greenhouse, board_token: druva }
+  - { name: Stripe, source: greenhouse, board_token: stripe }
+  - { name: GitLab, source: greenhouse, board_token: gitlab }
+  - { name: HackerRank, source: greenhouse, board_token: hackerrank }
+  - { name: Razorpay, source: greenhouse, board_token: razorpaysoftwareprivatelimited }
+  - { name: Groww, source: greenhouse, board_token: groww }
+
+  # --- Indian tech companies (Lever) ---
+  - { name: Paytm, source: lever, board_token: paytm }
+  - { name: Meesho, source: lever, board_token: meesho }
+  - { name: Zeta, source: lever, board_token: zeta }
+  - { name: CRED, source: lever, board_token: cred }
+  - { name: FamPay, source: lever, board_token: fampay }
+
+# Adzuna: every query is searched in every location ("remote" = keyword search, no location).
+adzuna_queries:
+  - AI engineer
+  - LLM engineer
+  - GenAI developer
+  - machine learning engineer
+adzuna_locations:
+  - Chennai
+  - Bengaluru
+  - remote
+
+# Rule filter (Phase 3): titles containing any of these (case-insensitive) are dropped.
+exclude_title_keywords:
+  - senior staff
+  - principal
+  - director
+  - intern
+  - sales
+  - vice president
+  - head of
+  - account executive
+  - recruiter
+
+# Rule filter (Phase 3): keep jobs whose location mentions one of these, or that are remote.
+allowed_locations:
+  - chennai
+  - bengaluru
+  - bangalore
+  - india
+  - remote
