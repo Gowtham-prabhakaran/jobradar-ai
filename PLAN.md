@@ -238,7 +238,7 @@ eval_labels {
 - [ ] [BLOCKED: needs owner to create the key] Create a Gemini API key in Google AI Studio; set model env vars to the current Flash-Lite and Flash model IDs shown there
 - [ ] [BLOCKED: needs owner to register] Register for a free Adzuna developer key
 - [ ] [BLOCKED: needs owner to create the project] Create a Langfuse cloud project (free) and copy the keys
-- [ ] Verify `uv run python -c "import jobradar"` and `npm run dev` (in `/web`) both work
+- [x] Verify `uv run python -c "import jobradar"` and `npm run dev` (in `/web`) both work
 - [x] Write a README covering project purpose, architecture diagram (Mermaid), setup steps and env vars
 
 **✅ Deliverable:** `npm run dev` serves the Next.js starter at localhost:3000; `uv run pytest` runs (0 tests); all env vars documented.
