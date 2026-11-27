@@ -19,7 +19,21 @@ dependencies = [
     "sentence-transformers>=6.3.0",
     "supabase>=2.34.1",
     "tenacity>=9.1.4",
+    # Pulled in by sentence-transformers; listed directly only so [tool.uv.sources] can pin the
+    # CPU build on Linux (owner-approved, Phase 3).
+    "torch>=2.15.0",
 ]
+
+# DECISION: CPU-only PyTorch on Linux (GitHub Actions). The default Linux wheel pulls ~3 GB of
+# CUDA libraries the pipeline never uses; the CPU build keeps CI installs small and fast.
+# Windows/macOS PyPI wheels are already CPU-only.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [project.scripts]
 jobradar = "jobradar.main:main"
