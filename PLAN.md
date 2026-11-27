@@ -178,7 +178,7 @@ eval_labels {
 ### Tasks
 
 #### Repository & Tooling
-- [ ] Create the repo `jobradar-ai` (public) with this structure:
+- [x] Create the repo `jobradar-ai` (public) with this structure: *(local git repo created; GitHub remote + public visibility pending owner)*
   ```
   /pipeline
     /src/jobradar
@@ -200,14 +200,14 @@ eval_labels {
   .env.example
   README.md
   ```
-- [ ] In `/pipeline`: `uv init --package jobradar` then `uv add google-genai langgraph sentence-transformers supabase httpx tenacity pydantic pydantic-settings langfuse beautifulsoup4 pyyaml python-dotenv pypdf` and `uv add --dev pytest pytest-asyncio respx ruff mypy`
-- [ ] Configure `ruff` (line length 100) and `mypy --strict` in `pyproject.toml`
-- [ ] In `/web`: `npx create-next-app@latest web --ts --tailwind --eslint --app --src-dir --import-alias "@/*"` then `npx shadcn@latest init` and `npm i @supabase/supabase-js @supabase/ssr @google/genai zod`
-- [ ] Enable `"strict": true` in `web/tsconfig.json`
-- [ ] Add Prettier with `prettier-plugin-tailwindcss` to `/web`
+- [x] In `/pipeline`: `uv init --package jobradar` then `uv add google-genai langgraph sentence-transformers supabase httpx tenacity pydantic pydantic-settings langfuse beautifulsoup4 pyyaml python-dotenv pypdf` and `uv add --dev pytest pytest-asyncio respx ruff mypy`
+- [x] Configure `ruff` (line length 100) and `mypy --strict` in `pyproject.toml`
+- [x] In `/web`: `npx create-next-app@latest web --ts --tailwind --eslint --app --src-dir --import-alias "@/*"` then `npx shadcn@latest init` and `npm i @supabase/supabase-js @supabase/ssr @google/genai zod`
+- [x] Enable `"strict": true` in `web/tsconfig.json`
+- [x] Add Prettier with `prettier-plugin-tailwindcss` to `/web`
 
 #### Config & Secrets
-- [ ] Create `.env.example`:
+- [x] Create `.env.example`:
   ```
   GEMINI_API_KEY=
   GEMINI_FAST_MODEL=
@@ -229,17 +229,17 @@ eval_labels {
   LANGFUSE_SECRET_KEY=
   LANGFUSE_HOST=https://cloud.langfuse.com
   ```
-- [ ] Implement `pipeline/src/jobradar/config.py` with `pydantic-settings` `Settings` class loading all vars above
-- [ ] `.gitignore`: `.env*` (except `.env.example`), `resume/`, `*.pdf`, `.venv/`, `node_modules/`, `.next/`
+- [x] Implement `pipeline/src/jobradar/config.py` with `pydantic-settings` `Settings` class loading all vars above
+- [x] `.gitignore`: `.env*` (except `.env.example`), `resume/`, `*.pdf`, `.venv/`, `node_modules/`, `.next/`
 
 #### Dev Environment
-- [ ] Create a Supabase project (free) → enable `vector` extension → copy URL and keys to `.env`
-- [ ] Create a Telegram bot via @BotFather, get `TELEGRAM_CHAT_ID` by messaging the bot and calling `getUpdates`
-- [ ] Create a Gemini API key in Google AI Studio; set model env vars to the current Flash-Lite and Flash model IDs shown there
-- [ ] Register for a free Adzuna developer key
-- [ ] Create a Langfuse cloud project (free) and copy the keys
+- [ ] [BLOCKED: needs owner to create the account] Create a Supabase project (free) → enable `vector` extension → copy URL and keys to `.env`
+- [ ] [BLOCKED: needs owner to create the bot] Create a Telegram bot via @BotFather, get `TELEGRAM_CHAT_ID` by messaging the bot and calling `getUpdates`
+- [ ] [BLOCKED: needs owner to create the key] Create a Gemini API key in Google AI Studio; set model env vars to the current Flash-Lite and Flash model IDs shown there
+- [ ] [BLOCKED: needs owner to register] Register for a free Adzuna developer key
+- [ ] [BLOCKED: needs owner to create the project] Create a Langfuse cloud project (free) and copy the keys
 - [ ] Verify `uv run python -c "import jobradar"` and `npm run dev` (in `/web`) both work
-- [ ] Write a README covering project purpose, architecture diagram (Mermaid), setup steps and env vars
+- [x] Write a README covering project purpose, architecture diagram (Mermaid), setup steps and env vars
 
 **✅ Deliverable:** `npm run dev` serves the Next.js starter at localhost:3000; `uv run pytest` runs (0 tests); all env vars documented.
 

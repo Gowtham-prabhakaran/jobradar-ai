@@ -44,3 +44,13 @@ JobRadar AI is a personal, single-user tool that finds newly posted jobs matchin
 
 ## Known Issues / Decisions
 <!-- Agent: append decisions and issues here as you work -->
+- **[phase-1] Next.js pinned to 15** (`create-next-app@15` → `next@15.5.x`) to match the stack; `@latest` now installs a newer major.
+- **[phase-1] Known audit finding:** `next@15` bundles a vulnerable `postcss` (GHSA-qx2v-qp2m-jg93 et al.). The only fix is `next@16` (breaking). Accepted for now because it only processes our own CSS at build time. Revisit if we move to Next 16.
+- **[phase-1] shadcn/ui** initialised with the Radix base, `nova` preset and neutral base colour. The CLI now uses its own `cn` package (from `shadcn-ui/cn`) in place of clsx + tailwind-merge.
+- **[phase-1] Extra dev dependency `types-pyyaml`** (type stubs only), so `mypy --strict` passes on `import yaml`.
+- **[phase-1] `pyproject.toml` has no `authors`.** uv copied a personal email from git config, and the repo is public.
+- **[phase-1] Python pinned `>=3.12,<3.13`** via `.python-version` + `requires-python`.
+- **[phase-1] Settings load lazily** via `get_settings()`, so importing `jobradar` never needs secrets. Gemini and Supabase vars are required; Telegram, Adzuna and Langfuse are optional, and their features are skipped when unset.
+- **[phase-1] Env files:** the pipeline reads the repo-root `.env`; Next.js reads `web/.env.local` (web subset only).
+- **[phase-3 TODO] CPU-only torch in CI:** sentence-transformers pulls `torch`, and on Linux PyPI that means CUDA wheels (several GB). When writing `daily.yml`, pin torch to the PyTorch CPU index (`[tool.uv.sources]`) to stay under the 10-min budget. This makes `torch` a direct dependency, so flag it first.
+- **[phase-1] npm 11 blocked the `protobufjs` postinstall script** (a transitive dependency of `@google/genai`). It only prints a version notice, so it is not needed.
