@@ -31,15 +31,15 @@ class GeminiError(Exception):
     """A Gemini call failed or returned output that does not match the schema."""
 
 
-class GeminiNotConfigured(GeminiError):
+class GeminiNotConfiguredError(GeminiError):
     pass
 
 
-class GeminiQuotaExhausted(GeminiError):
+class GeminiQuotaExhaustedError(GeminiError):
     """429 persisted after retries; no further calls are made this run."""
 
 
-class GeminiBudgetExceeded(GeminiError):
+class GeminiBudgetExceededError(GeminiError):
     """The per-run request budget is used up."""
 
 
@@ -64,7 +64,7 @@ class GeminiClient:
             if not getattr(settings, name)
         ]
         if missing:
-            raise GeminiNotConfigured(f"Set {', '.join(missing)} in .env or the environment")
+            raise GeminiNotConfiguredError(f"Set {', '.join(missing)} in .env or the environment")
         assert settings.gemini_api_key and settings.gemini_fast_model
         assert settings.gemini_smart_model
         self.fast_model: str = settings.gemini_fast_model
@@ -81,7 +81,7 @@ class GeminiClient:
 
     def _request(self, prompt: str, schema: type[BaseModel], model: str) -> str:
         if self._max_calls is not None and self.calls >= self._max_calls:
-            raise GeminiBudgetExceeded(f"Gemini budget of {self._max_calls} requests used")
+            raise GeminiBudgetExceededError(f"Gemini budget of {self._max_calls} requests used")
         if self.calls:
             self._sleep(self._delay)
         self.calls += 1
@@ -100,7 +100,7 @@ class GeminiClient:
     def structured(self, prompt: str, schema: type[T], *, model: str) -> T:
         """Call ``model`` with a JSON response schema and return the validated object."""
         if self.quota_exhausted:
-            raise GeminiQuotaExhausted("Gemini quota exhausted earlier in this run")
+            raise GeminiQuotaExhaustedError("Gemini quota exhausted earlier in this run")
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
                 text = self._request(prompt, schema, model)
@@ -114,7 +114,9 @@ class GeminiClient:
                     if rate_limited:
                         self.quota_exhausted = True
                         logger.warning("Gemini quota exhausted after %d attempts", attempt)
-                        raise GeminiQuotaExhausted("Gemini returned 429 after retries") from exc
+                        raise GeminiQuotaExhaustedError(
+                            "Gemini returned 429 after retries"
+                        ) from exc
                     raise GeminiError(f"Gemini error {exc.code} after retries") from exc
                 wait = self._retry_wait * 2 ** (attempt - 1)
                 logger.info("Gemini %s; retrying in %.0fs (attempt %d)", exc.code, wait, attempt)

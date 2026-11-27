@@ -4,7 +4,7 @@ PDF -> text -> strip PII (name, email, phone, address, URLs) -> hash. Gemini is 
 the stripped text changed since the last upload (or with --force).
 
 Usage (from /pipeline):
-    uv run python scripts/upload_resume.py ../resume/my_resume.pdf --preview   # show what Gemini sees
+    uv run python scripts/upload_resume.py ../resume/my_resume.pdf --preview  # what Gemini sees
     uv run python scripts/upload_resume.py ../resume/my_resume.pdf
 """
 

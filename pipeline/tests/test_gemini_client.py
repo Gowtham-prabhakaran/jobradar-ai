@@ -9,11 +9,11 @@ from pydantic import BaseModel, Field, SecretStr
 
 from jobradar.config import Settings
 from jobradar.llm.gemini_client import (
-    GeminiBudgetExceeded,
+    GeminiBudgetExceededError,
     GeminiClient,
     GeminiError,
-    GeminiNotConfigured,
-    GeminiQuotaExhausted,
+    GeminiNotConfiguredError,
+    GeminiQuotaExhaustedError,
 )
 
 
@@ -107,13 +107,13 @@ def test_429_is_retried_then_succeeds() -> None:
 def test_persistent_429_raises_quota_exhausted_and_stops_further_calls() -> None:
     client, models, _ = _client([_quota_error()] * 4, retry_wait=0)
 
-    with pytest.raises(GeminiQuotaExhausted):
+    with pytest.raises(GeminiQuotaExhaustedError):
         client.structured("p", Answer, model=client.fast_model)
     attempts = len(models.calls)
     assert attempts == 4
     assert client.quota_exhausted
 
-    with pytest.raises(GeminiQuotaExhausted):
+    with pytest.raises(GeminiQuotaExhaustedError):
         client.structured("p", Answer, model=client.fast_model)
     assert len(models.calls) == attempts  # circuit is open: no new request
 
@@ -122,7 +122,7 @@ def test_budget_caps_the_number_of_requests() -> None:
     client, models, _ = _client(['{"score": 1, "note": "a"}'] * 3, max_calls=2)
     client.structured("p", Answer, model=client.fast_model)
     client.structured("p", Answer, model=client.fast_model)
-    with pytest.raises(GeminiBudgetExceeded):
+    with pytest.raises(GeminiBudgetExceededError):
         client.structured("p", Answer, model=client.fast_model)
     assert len(models.calls) == 2
 
@@ -143,5 +143,5 @@ def test_non_retryable_client_error_is_not_retried() -> None:
 
 @pytest.mark.parametrize("missing", ["gemini_api_key", "gemini_fast_model", "gemini_smart_model"])
 def test_missing_settings_raise_a_clear_error(missing: str) -> None:
-    with pytest.raises(GeminiNotConfigured, match=missing.upper()):
+    with pytest.raises(GeminiNotConfiguredError, match=missing.upper()):
         GeminiClient(_settings(**{missing: None}), genai_client=FakeGenai(FakeModels([])))
