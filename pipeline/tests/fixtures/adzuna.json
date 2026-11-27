@@ -1,0 +1,35 @@
+{
+  "__CLASS__": "Adzuna::API::Response::JobSearchResults",
+  "count": 2,
+  "mean": 1450000,
+  "results": [
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "5012345678",
+      "adref": "eyJhbGciOiJIUzI1NiJ9.fixture",
+      "title": "<strong>AI</strong> Engineer - LLM Applications",
+      "description": "We are hiring an <strong>AI</strong> engineer to build retrieval-augmented generation pipelines with Python and LangChain &amp; deploy them on GCP…",
+      "created": "2026-11-26T08:15:02Z",
+      "redirect_url": "https://www.adzuna.in/land/ad/5012345678?se=fixture&v=1",
+      "company": { "__CLASS__": "Adzuna::API::Response::Company", "display_name": "Example Labs" },
+      "location": {
+        "__CLASS__": "Adzuna::API::Response::Location",
+        "display_name": "Chennai, Tamil Nadu",
+        "area": ["India", "Tamil Nadu", "Chennai"]
+      },
+      "category": { "__CLASS__": "Adzuna::API::Response::Category", "label": "IT Jobs", "tag": "it-jobs" },
+      "contract_time": "full_time",
+      "salary_is_predicted": "1"
+    },
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "5012349999",
+      "title": "Remote Machine Learning Engineer",
+      "description": "Fully remote role working on recommendation models.",
+      "created": "2026-11-25T23:59:59Z",
+      "redirect_url": "https://www.adzuna.in/land/ad/5012349999?se=fixture&v=1",
+      "location": { "__CLASS__": "Adzuna::API::Response::Location", "display_name": "India", "area": ["India"] },
+      "category": { "__CLASS__": "Adzuna::API::Response::Category", "label": "IT Jobs", "tag": "it-jobs" }
+    }
+  ]
+}
