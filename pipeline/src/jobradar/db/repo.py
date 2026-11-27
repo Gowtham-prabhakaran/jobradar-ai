@@ -1,0 +1,193 @@
+"""Repository layer: every database read/write the pipeline makes goes through here."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
+from typing import Any, Literal, cast
+
+from supabase import Client
+
+from jobradar.db.supabase_client import get_supabase
+from jobradar.sources.models import Company, JobIn
+
+# Keeps each RPC payload around 1-2 MB (descriptions are capped at 8,000 chars).
+INSERT_BATCH_SIZE = 200
+
+RunStatus = Literal["running", "success", "failed"]
+
+
+def _rows(data: Any) -> list[dict[str, Any]]:
+    return cast(list[dict[str, Any]], data or [])
+
+
+def _chunks[T](items: Sequence[T], size: int) -> Iterable[Sequence[T]]:
+    for start in range(0, len(items), size):
+        yield items[start : start + size]
+
+
+# --- jobs --------------------------------------------------------------------------------------
+
+
+def upsert_jobs(jobs: Sequence[JobIn], client: Client | None = None) -> list[str]:
+    """Insert jobs, skipping any already stored; return ids of newly inserted jobs only.
+
+    Uses the ``insert_new_jobs`` RPC, which skips rows that conflict on ``dedupe_hash`` or on
+    ``(source, external_id)``, including duplicates within the same batch.
+    """
+    db = client or get_supabase()
+    new_ids: list[str] = []
+    for batch in _chunks(jobs, INSERT_BATCH_SIZE):
+        payload = [job.model_dump(mode="json") for job in batch]
+        response = db.rpc("insert_new_jobs", {"new_jobs": payload}).execute()
+        new_ids.extend(str(job_id) for job_id in cast(list[Any], response.data or []))
+    return new_ids
+
+
+def vector_candidates(
+    embedding: Sequence[float], since: datetime, k: int, client: Client | None = None
+) -> list[tuple[str, float]]:
+    """Top-``k`` jobs first seen since ``since``, by cosine similarity to ``embedding``."""
+    db = client or get_supabase()
+    response = db.rpc(
+        "match_jobs",
+        {"query_embedding": list(embedding), "since": since.isoformat(), "match_count": k},
+    ).execute()
+    return [(str(r["job_id"]), float(r["similarity"])) for r in _rows(response.data)]
+
+
+# --- profile -----------------------------------------------------------------------------------
+
+
+def get_profile(client: Client | None = None) -> dict[str, Any] | None:
+    db = client or get_supabase()
+    rows = _rows(db.table("profile").select("*").limit(1).execute().data)
+    return rows[0] if rows else None
+
+
+def upsert_profile(
+    *,
+    raw_text_hash: str,
+    parsed: dict[str, Any],
+    summary_text: str,
+    embedding: Sequence[float],
+    prompt_version: str,
+    client: Client | None = None,
+) -> dict[str, Any]:
+    db = client or get_supabase()
+    row = {
+        "singleton": True,
+        "raw_text_hash": raw_text_hash,
+        "parsed": parsed,
+        "summary_text": summary_text,
+        "embedding": list(embedding),
+        "prompt_version": prompt_version,
+        "updated_at": datetime.now(UTC).isoformat(),
+    }
+    response = db.table("profile").upsert(row, on_conflict="singleton").execute()
+    return _rows(response.data)[0]
+
+
+# --- companies ---------------------------------------------------------------------------------
+
+
+def get_active_companies(client: Client | None = None) -> list[Company]:
+    db = client or get_supabase()
+    response = (
+        db.table("companies")
+        .select("name, source, board_token, active")
+        .eq("active", True)
+        .order("name")
+        .execute()
+    )
+    return [Company.model_validate(r) for r in _rows(response.data)]
+
+
+def upsert_companies(companies: Sequence[Company], client: Client | None = None) -> int:
+    db = client or get_supabase()
+    if not companies:
+        return 0
+    rows = [c.model_dump() for c in companies]
+    response = db.table("companies").upsert(rows, on_conflict="source,board_token").execute()
+    return len(_rows(response.data))
+
+
+def deactivate_companies_not_in(companies: Sequence[Company], client: Client | None = None) -> int:
+    """Mark boards that were removed from companies.yaml as inactive (history is kept)."""
+    db = client or get_supabase()
+    keep = {(c.source, c.board_token) for c in companies}
+    stored = _rows(db.table("companies").select("id, source, board_token").execute().data)
+    stale = [r["id"] for r in stored if (r["source"], r["board_token"]) not in keep]
+    if stale:
+        db.table("companies").update({"active": False}).in_("id", stale).execute()
+    return len(stale)
+
+
+# --- matches -----------------------------------------------------------------------------------
+
+
+def save_match(
+    *,
+    job_id: str,
+    run_id: str,
+    vector_score: float,
+    llm_score: int | None = None,
+    verdict: str | None = None,
+    reasons: dict[str, Any] | None = None,
+    prompt_version: str | None = None,
+    client: Client | None = None,
+) -> dict[str, Any]:
+    """Create or refresh the match for ``job_id``; owner-set fields (status) are left alone."""
+    db = client or get_supabase()
+    row = {
+        "job_id": job_id,
+        "run_id": run_id,
+        "vector_score": vector_score,
+        "llm_score": llm_score,
+        "verdict": verdict,
+        "reasons": reasons,
+        "prompt_version": prompt_version,
+    }
+    response = db.table("matches").upsert(row, on_conflict="job_id").execute()
+    return _rows(response.data)[0]
+
+
+def mark_notified(match_ids: Sequence[str], client: Client | None = None) -> None:
+    if not match_ids:
+        return
+    db = client or get_supabase()
+    db.table("matches").update({"notified": True}).in_("id", list(match_ids)).execute()
+
+
+# --- runs --------------------------------------------------------------------------------------
+
+
+def start_run(client: Client | None = None) -> str:
+    db = client or get_supabase()
+    response = db.table("runs").insert({"status": "running"}).execute()
+    return str(_rows(response.data)[0]["id"])
+
+
+def finish_run(
+    run_id: str,
+    *,
+    status: RunStatus,
+    jobs_fetched: int = 0,
+    jobs_new: int = 0,
+    jobs_reranked: int = 0,
+    gemini_calls: int = 0,
+    error: str | None = None,
+    client: Client | None = None,
+) -> None:
+    db = client or get_supabase()
+    db.table("runs").update(
+        {
+            "finished_at": datetime.now(UTC).isoformat(),
+            "status": status,
+            "jobs_fetched": jobs_fetched,
+            "jobs_new": jobs_new,
+            "jobs_reranked": jobs_reranked,
+            "gemini_calls": gemini_calls,
+            "error": error,
+        }
+    ).eq("id", run_id).execute()

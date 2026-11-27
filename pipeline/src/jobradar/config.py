@@ -25,9 +25,11 @@ class Settings(BaseSettings):
     )
 
     # --- Gemini ---
-    gemini_api_key: SecretStr
-    gemini_fast_model: str
-    gemini_smart_model: str
+    # DECISION: optional at load time so `--fetch-only` (no LLM calls) runs without Gemini keys;
+    # the Gemini client validates these when it is first used.
+    gemini_api_key: SecretStr | None = None
+    gemini_fast_model: str | None = None
+    gemini_smart_model: str | None = None
     gemini_call_delay_sec: float = Field(default=4.0, ge=0)
     max_normalize: int = Field(default=40, ge=0)
     max_rerank: int = Field(default=20, ge=0)
