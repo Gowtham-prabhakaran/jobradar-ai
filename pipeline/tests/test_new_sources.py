@@ -201,7 +201,7 @@ def test_workday_fetch_paginates_filters_titles_and_sleeps(load_fixture: Load) -
     page: dict[str, Any] = {
         "total": 45,
         "jobPostings": [
-            {**listing["jobPostings"][0], "externalPath": f"/job/X/AI-Engineer_{i}"}
+            {**listing["jobPostings"][0], "externalPath": f"/job/City-{i}/AI-Engineer_{i}"}
             for i in range(20)
         ],
     }
@@ -254,17 +254,55 @@ def test_workday_fetch_skips_postings_already_stored(load_fixture: Load) -> None
     detail_route = respx.get(url__startswith=f"{WD_BASE}/job/").mock(
         return_value=httpx.Response(200, json=load_fixture("workday_detail.json"))
     )
-    known = {listing["jobPostings"][0]["externalPath"], listing["jobPostings"][1]["externalPath"]}
+    stored = [(p["externalPath"], p["title"]) for p in listing["jobPostings"][:2]]
+    known = {workday.posting_key(title, path) for path, title in stored}
     with make_client() as client:
         jobs = workday.fetch(
             client,
             ACCENTURE,
             queries=["AI engineer"],
             exclude_title_keywords=[],
-            known_paths=known,
+            known_keys=known,
             sleep=lambda _: None,
         )
     assert [j.external_id for j in jobs] == [listing["jobPostings"][2]["externalPath"]]
+    assert detail_route.call_count == 1
+
+
+def test_workday_posting_key_uses_title_and_location_slug() -> None:
+    a = workday.posting_key("AI / ML Engineer", "/job/Bengaluru/AI-ML-Engineer_R001")
+    assert a == workday.posting_key("ai / ml engineer ", "/job/Bengaluru/AI-ML-Engineer_R999")
+    assert a != workday.posting_key("AI / ML Engineer", "/job/Chennai/AI-ML-Engineer_R001")
+
+
+@respx.mock
+def test_workday_fetch_skips_reposts_with_same_title_and_location(load_fixture: Load) -> None:
+    """Re-posts (same title + location, new requisition id) are dropped by the DB's dedupe
+    hash, so their ids are never stored. They must be recognised before the detail request."""
+    base = load_fixture("workday_list.json")["jobPostings"][0]  # /job/Singapore/AI-Engineer_...
+    page = {
+        "total": 3,
+        "jobPostings": [
+            {**base, "externalPath": "/job/Singapore/AI-Engineer_R2"},  # re-post of a stored job
+            {**base, "externalPath": "/job/Pune/AI-Engineer_R3"},  # new
+            {**base, "externalPath": "/job/Pune/AI-Engineer_R4"},  # re-post within this run
+        ],
+    }
+    respx.post(f"{WD_BASE}/jobs").mock(return_value=httpx.Response(200, json=page))
+    detail_route = respx.get(url__startswith=f"{WD_BASE}/job/").mock(
+        return_value=httpx.Response(200, json=load_fixture("workday_detail.json"))
+    )
+    known = {workday.posting_key(base["title"], "/job/Singapore/AI-Engineer_R1")}
+    with make_client() as client:
+        jobs = workday.fetch(
+            client,
+            ACCENTURE,
+            queries=["AI engineer"],
+            exclude_title_keywords=[],
+            known_keys=known,
+            sleep=lambda _: None,
+        )
+    assert [j.external_id for j in jobs] == ["/job/Pune/AI-Engineer_R3"]
     assert detail_route.call_count == 1
 
 

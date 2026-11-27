@@ -39,6 +39,18 @@ def _urls(company: Company) -> tuple[str, str]:
     return f"{host}/wday/cxs/{tenant}/{site}", f"{host}/{site}"
 
 
+def posting_key(title: str, external_path: str) -> str:
+    """Identity of a posting before its detail is fetched: title + the location slug in its path.
+
+    ``/job/<Location-Slug>/<Title-Slug>_<ReqId>``: re-posts of one role in one city get new
+    requisition ids but the same title and slug. The DB's dedupe hash (company|title|location)
+    drops them, so their ids are never stored; matching on this key skips them up front.
+    """
+    parts = external_path.strip("/").split("/")
+    location_slug = parts[1].lower() if len(parts) > 2 else ""
+    return f"{title.strip().lower()}|{location_slug}"
+
+
 def parse_posted_on(text: str | None, now: datetime) -> datetime | None:
     """Turn Workday's "Posted Today / Yesterday / N Days Ago / 30+ Days Ago" into a datetime."""
     if not text:
@@ -85,17 +97,18 @@ def fetch(
     *,
     queries: Sequence[str],
     exclude_title_keywords: Sequence[str],
-    known_paths: Collection[str] = frozenset(),
+    known_keys: Collection[str] = frozenset(),
     sleep: Callable[[float], None] = time.sleep,
     now: datetime | None = None,
 ) -> list[JobIn]:
     """Search, then fetch details only for new postings that pass the title rule.
 
-    ``known_paths`` are external ids (externalPath) already stored; they are skipped entirely,
-    which keeps daily runs to a few detail requests after the first run.
+    ``known_keys`` are ``posting_key`` values of stored jobs. Matching postings (already stored,
+    or re-posts of a stored role) are skipped, so daily runs need only a few detail requests.
     """
     now = now or datetime.now(UTC)
     api_base, _ = _urls(company)
+    seen_keys = set(known_keys)
 
     # 1) Search: up to MAX_PAGES pages per query; collect unique postings that pass the title rule.
     listings: dict[str, dict[str, Any]] = {}
@@ -108,12 +121,13 @@ def fetch(
             postings = data.get("jobPostings") or []
             for posting in postings:
                 path = posting.get("externalPath")
-                if (
-                    path
-                    and path not in known_paths
-                    and title_allowed(posting.get("title", ""), exclude_title_keywords)
-                ):
-                    listings.setdefault(path, posting)
+                title = posting.get("title", "")
+                if not path or not title_allowed(title, exclude_title_keywords):
+                    continue
+                key = posting_key(title, path)
+                if key not in seen_keys:  # also collapses re-posts within this run
+                    seen_keys.add(key)
+                    listings[path] = posting
             if len(postings) < PAGE_SIZE or offset + PAGE_SIZE >= int(data.get("total") or 0):
                 break
 

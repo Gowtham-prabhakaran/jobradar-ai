@@ -46,23 +46,26 @@ def upsert_jobs(jobs: Sequence[JobIn], client: Client | None = None) -> list[str
     return new_ids
 
 
-def known_external_ids(source: str, client: Client | None = None) -> frozenset[str]:
-    """All stored ``external_id`` values for ``source`` (paged: PostgREST caps rows per call)."""
+def known_postings(source: str, client: Client | None = None) -> frozenset[tuple[str, str]]:
+    """``(external_id, title)`` of every stored job from ``source``.
+
+    Paged, because PostgREST caps the rows returned per request.
+    """
     db = client or get_supabase()
-    ids: set[str] = set()
+    postings: set[tuple[str, str]] = set()
     start = 0
     while True:
         response = (
             db.table("jobs")
-            .select("external_id")
+            .select("external_id, title")
             .eq("source", source)
             .range(start, start + SELECT_PAGE_SIZE - 1)
             .execute()
         )
         rows = _rows(response.data)
-        ids.update(str(r["external_id"]) for r in rows)
+        postings.update((str(r["external_id"]), str(r["title"])) for r in rows)
         if len(rows) < SELECT_PAGE_SIZE:
-            return frozenset(ids)
+            return frozenset(postings)
         start += SELECT_PAGE_SIZE
 
 

@@ -35,8 +35,8 @@ class SourceSettings(BaseModel):
     adzuna_app_key: str | None = None
     adzuna_country: str = "in"
     jooble_api_key: str | None = None
-    # Workday external ids already in the DB; their (slow, paced) detail requests are skipped.
-    known_workday_ids: frozenset[str] = frozenset()
+    # workday.posting_key() of stored jobs; their slow, paced detail requests are skipped.
+    known_workday_keys: frozenset[str] = frozenset()
 
 
 def _fetch_company(client: httpx.Client, company: Company, settings: SourceSettings) -> list[JobIn]:
@@ -47,7 +47,7 @@ def _fetch_company(client: httpx.Client, company: Company, settings: SourceSetti
                 company,
                 queries=settings.search_queries,
                 exclude_title_keywords=settings.exclude_title_keywords,
-                known_paths=settings.known_workday_ids,
+                known_keys=settings.known_workday_keys,
             )
         else:
             jobs = BOARD_FETCHERS[company.source](client, company)

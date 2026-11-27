@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from jobradar.companies_config import CompaniesConfig, load_companies_config
 from jobradar.config import Settings, get_settings
 from jobradar.db import repo
+from jobradar.sources import workday
 from jobradar.sources.registry import SourceSettings, fetch_all
 
 logger = logging.getLogger("jobradar")
@@ -44,7 +45,9 @@ def source_settings(settings: Settings, companies: CompaniesConfig) -> SourceSet
         jooble_api_key=(
             settings.jooble_api_key.get_secret_value() if settings.jooble_api_key else None
         ),
-        known_workday_ids=repo.known_external_ids("workday"),
+        known_workday_keys=frozenset(
+            workday.posting_key(title, path) for path, title in repo.known_postings("workday")
+        ),
     )
 
 

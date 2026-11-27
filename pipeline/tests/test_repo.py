@@ -82,13 +82,13 @@ class FakeTableClient:
         return _Call(_Result(self.rows[start : end + 1]))
 
 
-def test_known_external_ids_pages_through_all_rows(monkeypatch: Any) -> None:
+def test_known_postings_pages_through_all_rows(monkeypatch: Any) -> None:
     monkeypatch.setattr(repo, "SELECT_PAGE_SIZE", 2)
-    fake = FakeTableClient(rows=[{"external_id": f"/job/{i}"} for i in range(5)])
+    fake = FakeTableClient(rows=[{"external_id": f"/job/{i}", "title": f"T{i}"} for i in range(5)])
 
-    ids = repo.known_external_ids("workday", client=cast(Client, fake))
+    postings = repo.known_postings("workday", client=cast(Client, fake))
 
-    assert ids == frozenset(f"/job/{i}" for i in range(5))
+    assert postings == frozenset((f"/job/{i}", f"T{i}") for i in range(5))
     assert fake.ranges == [(0, 1), (2, 3), (4, 5)]
     assert fake.filters[0] == ("source", "workday")
 
