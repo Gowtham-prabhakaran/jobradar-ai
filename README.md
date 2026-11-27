@@ -76,7 +76,7 @@ companies.yaml       tracked companies, Adzuna queries, filters
 
 ### 1. Accounts and keys
 
-1. **Supabase**: create a free project. Under *Database → Extensions*, enable `vector`. Copy the project URL, the `anon` key and the `service_role` key.
+1. **Supabase**: create a free project. Under *Database → Extensions*, enable `vector`. Copy the project URL, the `anon` key and the `service_role` key (or the new `sb_secret_…` secret key). Then apply [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) in the SQL editor.
 2. **Gemini**: create an API key in [Google AI Studio](https://aistudio.google.com/apikey). Set `GEMINI_FAST_MODEL` to the current Flash-Lite model ID and `GEMINI_SMART_MODEL` to the current Flash model ID, as AI Studio lists them.
 3. **Telegram**: create a bot with [@BotFather](https://t.me/BotFather) and copy the token. Send the bot any message, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `message.chat.id`.
 4. **Adzuna**: register at [developer.adzuna.com](https://developer.adzuna.com/) for an app ID and key.
@@ -97,6 +97,8 @@ cd pipeline
 uv sync
 uv run python -c "import jobradar"     # sanity check
 uv run python -m jobradar.main --help
+uv run python scripts/seed_companies.py   # load companies.yaml into Supabase (re-run after edits)
+uv run python -m jobradar.main --fetch-only   # fetch + store new jobs; no LLM calls
 uv run pytest
 uv run ruff check . && uv run mypy
 ```

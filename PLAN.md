@@ -253,33 +253,33 @@ eval_labels {
 ### Tasks
 
 #### Database Schema
-- [ ] `supabase/migrations/0001_init.sql`: `create extension if not exists vector;` + all tables from Data Models with FKs, UNIQUE constraints and defaults
-- [ ] Add HNSW index on `jobs.embedding` and btree indexes on `jobs.first_seen_at`, `matches.status`, `matches.llm_score`
-- [ ] Add SQL function `match_jobs(query_embedding vector(384), since timestamptz, match_count int)` returning job ids + `1 - (embedding <=> query_embedding)` as similarity
-- [ ] Apply migration via Supabase SQL editor (or `supabase db push` if CLI installed)
+- [x] `supabase/migrations/0001_init.sql`: `create extension if not exists vector;` + all tables from Data Models with FKs, UNIQUE constraints and defaults
+- [x] Add HNSW index on `jobs.embedding` and btree indexes on `jobs.first_seen_at`, `matches.status`, `matches.llm_score`
+- [x] Add SQL function `match_jobs(query_embedding vector(384), since timestamptz, match_count int)` returning job ids + `1 - (embedding <=> query_embedding)` as similarity
+- [x] Apply migration via Supabase SQL editor (or `supabase db push` if CLI installed) *(applied via Supabase MCP)*
 
 #### DB Repository (`pipeline/src/jobradar/db/repo.py`)
-- [ ] `get_supabase()` singleton using service role key
-- [ ] `upsert_jobs(jobs: list[JobIn]) -> list[str]` — upsert on `dedupe_hash`, return ids of **newly inserted** jobs only
-- [ ] `get_profile()`, `upsert_profile(...)`
-- [ ] `get_active_companies()`
-- [ ] `vector_candidates(embedding, since, k)` calling the `match_jobs` RPC
-- [ ] `save_match(...)`, `mark_notified(ids)`, `start_run()`, `finish_run(...)`
+- [x] `get_supabase()` singleton using service role key
+- [x] `upsert_jobs(jobs: list[JobIn]) -> list[str]` — upsert on `dedupe_hash`, return ids of **newly inserted** jobs only
+- [x] `get_profile()`, `upsert_profile(...)`
+- [x] `get_active_companies()`
+- [x] `vector_candidates(embedding, since, k)` calling the `match_jobs` RPC
+- [x] `save_match(...)`, `mark_notified(ids)`, `start_run()`, `finish_run(...)`
 
 #### Job Sources (`pipeline/src/jobradar/sources/`)
 Each fetcher returns `list[JobIn]` (Pydantic model: source, external_id, company_name, title, location, remote, url, description_text, posted_at).
-- [ ] `greenhouse.py` — `GET https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true`
-- [ ] `lever.py` — `GET https://api.lever.co/v0/postings/{slug}?mode=json`
-- [ ] `ashby.py` — `GET https://api.ashbyhq.com/posting-api/job-board/{name}`
-- [ ] `adzuna.py` — `GET https://api.adzuna.com/v1/api/jobs/{country}/search/{page}?app_id=&app_key=&what=&where=&max_days_old=2&results_per_page=50` for each query in `companies.yaml > adzuna_queries`
-- [ ] Shared `http.py`: `httpx.Client(timeout=20)` wrapped with `tenacity` retry (3 tries, exponential backoff, retry on 429/5xx)
-- [ ] Strip HTML from descriptions with BeautifulSoup; truncate to 8,000 chars
-- [ ] `dedupe_hash = sha256(f"{company}|{title}|{location}".lower())`
-- [ ] Unknown or failing company board: log a warning and continue; never crash the run
+- [x] `greenhouse.py` — `GET https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true`
+- [x] `lever.py` — `GET https://api.lever.co/v0/postings/{slug}?mode=json`
+- [x] `ashby.py` — `GET https://api.ashbyhq.com/posting-api/job-board/{name}`
+- [x] `adzuna.py` — `GET https://api.adzuna.com/v1/api/jobs/{country}/search/{page}?app_id=&app_key=&what=&where=&max_days_old=2&results_per_page=50` for each query in `companies.yaml > adzuna_queries`
+- [x] Shared `http.py`: `httpx.Client(timeout=20)` wrapped with `tenacity` retry (3 tries, exponential backoff, retry on 429/5xx)
+- [x] Strip HTML from descriptions with BeautifulSoup; truncate to 8,000 chars
+- [x] `dedupe_hash = sha256(f"{company}|{title}|{location}".lower())`
+- [x] Unknown or failing company board: log a warning and continue; never crash the run
 
 #### Seed Data
-- [ ] `companies.yaml` with 20–30 target companies (AI / product / Indian tech firms known to use Greenhouse, Lever or Ashby) and `adzuna_queries: ["AI engineer", "LLM engineer", "GenAI developer", "machine learning engineer"]` with `where: Chennai`, `Bengaluru`, `remote`
-- [ ] `scripts/seed_companies.py` upserts `companies.yaml` into `companies`
+- [x] `companies.yaml` with 20–30 target companies (AI / product / Indian tech firms known to use Greenhouse, Lever or Ashby) and `adzuna_queries: ["AI engineer", "LLM engineer", "GenAI developer", "machine learning engineer"]` with `where: Chennai`, `Bengaluru`, `remote`
+- [x] `scripts/seed_companies.py` upserts `companies.yaml` into `companies`
 
 **✅ Deliverable:** `uv run python -m jobradar.main --fetch-only` inserts real jobs into Supabase; re-running inserts 0 duplicates.
 
