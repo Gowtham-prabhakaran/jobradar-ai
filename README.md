@@ -2,7 +2,7 @@
 
 A personal, single-user tool that finds newly posted jobs matching my resume. It runs every morning and costs ₹0.
 
-A daily GitHub Actions pipeline pulls jobs from public ATS job-board APIs (Greenhouse, Lever, Ashby) and Adzuna. It filters them with rules and **local embeddings**, re-ranks the best candidates with **Gemini** (score + reasons + missing skills) and sends a **Telegram** digest. A private **Next.js** dashboard is for triaging matches, viewing skill-gap trends, getting resume-tailoring suggestions and drafting referral-request messages. I send those drafts myself.
+A daily GitHub Actions pipeline pulls jobs from public job-board APIs: company boards on Greenhouse, Lever, Ashby and Workday, plus the Adzuna, Jooble, Remotive and Remote OK aggregators. Remotive and Remote OK jobs are always linked back and credited to their source, as their API terms require. It filters them with rules and **local embeddings**, re-ranks the best candidates with **Gemini** (score + reasons + missing skills) and sends a **Telegram** digest. A private **Next.js** dashboard is for triaging matches, viewing skill-gap trends, getting resume-tailoring suggestions and drafting referral-request messages. I send those drafts myself.
 
 > **Status:** Phase 1 (project setup) of 7. See [`PLAN.md`](PLAN.md) for the roadmap and [`CONTEXT.md`](CONTEXT.md) for conventions and constraints.
 
@@ -131,6 +131,7 @@ npm run lint && npm run typecheck
 | `TELEGRAM_CHAT_ID` | pipeline | for digest | Chat that receives the digest |
 | `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` | pipeline | for Adzuna | Adzuna developer credentials |
 | `ADZUNA_COUNTRY` | pipeline | no (`in`) | Adzuna country code |
+| `JOOBLE_API_KEY` | pipeline | for Jooble | Free key from [jooble.org/api/about](https://jooble.org/api/about) |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | pipeline | for tracing | Langfuse project keys |
 | `LANGFUSE_HOST` | pipeline | no | Defaults to `https://cloud.langfuse.com` |
 

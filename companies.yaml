@@ -1,10 +1,79 @@
-# Tracked job boards and search settings for JobRadar AI.
-# Board tokens are the slug in each ATS's public URL (verified live on 2026-11-27):
-#   greenhouse: boards.greenhouse.io/<token>   lever: jobs.lever.co/<token>
-#   ashby: jobs.ashbyhq.com/<token>
-# After editing, run: uv run python scripts/seed_companies.py   (from /pipeline)
+# Tracked companies and search settings for JobRadar AI.
+# After editing, run (from /pipeline):  uv run python scripts/seed_companies.py
+#
+# Company sources:
+#   greenhouse / lever / ashby  board_token = slug in the public board URL
+#                               (boards.greenhouse.io/<t>, jobs.lever.co/<t>, jobs.ashbyhq.com/<t>)
+#   workday                     tenant / wd_host / site from https://<tenant>.<wd_host>.myworkdayjobs.com/<site>
+#   aggregator_only             no public board; matched by name in Jooble/Remotive/RemoteOK results
+#                               via aggregator_company_watchlist below
+
+# Used by Workday searches, Adzuna and Jooble (every query x every location).
+search_queries:
+  - AI engineer
+  - GenAI developer
+  - LLM engineer
+  - machine learning engineer
+  - data scientist GenAI
+locations:
+  - Chennai
+  - Bengaluru
+  - Hyderabad
+  - Remote
+
+# Titles containing any of these whole words (case-insensitive) are dropped.
+exclude_title_keywords:
+  - director
+  - principal
+  - vice president
+  - intern
+  - sales
+  - manager
+
+# Rule filter (Phase 3): keep jobs whose location mentions one of these, or that are remote.
+allowed_locations:
+  - chennai
+  - bengaluru
+  - bangalore
+  - hyderabad
+  - india
+  - remote
+
+# Aggregator jobs (Jooble, Remotive, RemoteOK) from these companies get jobs.is_watchlist = true.
+aggregator_company_watchlist:
+  - Infosys
+  - HCLTech
+  - HCL Technologies
+  - Accenture
+  - Deloitte
+  - Walmart
 
 companies:
+  # --- Workday (endpoint verified 2026-11-27: POST .../jobs returned a jobPostings array) ---
+  # Found on https://www.accenture.com/in-en/careers ("Access Application" link).
+  - name: Accenture
+    source: workday
+    tenant: accenture
+    wd_host: wd103
+    site: AccentureCareers
+
+  # --- Aggregator-only (no verified public board) ---
+  # DECISION: Walmart is not on Workday as far as its official site shows. careers.walmart.com and
+  # tech.walmart.com (Walmart Global Tech) load jobs from Walmart's own GraphQL API
+  # (careers.walmart.com/api/graphql), and no page, job card or apply flow links to
+  # myworkdayjobs.com. Matched via the watchlist instead.
+  - name: Walmart Global Tech
+    source: aggregator_only
+  # DECISION: Deloitte India and USI are not on Workday. India "Job search" goes to
+  # southasiacareers.deloitte.com (SAP SuccessFactors); USI goes to usijobs.deloitte.com
+  # (Deloitte-hosted). No myworkdayjobs.com link on either. Matched via the watchlist instead.
+  - name: Deloitte
+    source: aggregator_only
+  - name: Infosys
+    source: aggregator_only
+  - name: HCLTech
+    source: aggregator_only
+
   # --- AI labs and AI-native product companies (Ashby) ---
   - { name: Sarvam AI, source: ashby, board_token: sarvam }
   - { name: OpenAI, source: ashby, board_token: openai }
@@ -40,34 +109,3 @@ companies:
   - { name: Zeta, source: lever, board_token: zeta }
   - { name: CRED, source: lever, board_token: cred }
   - { name: FamPay, source: lever, board_token: fampay }
-
-# Adzuna: every query is searched in every location ("remote" = keyword search, no location).
-adzuna_queries:
-  - AI engineer
-  - LLM engineer
-  - GenAI developer
-  - machine learning engineer
-adzuna_locations:
-  - Chennai
-  - Bengaluru
-  - remote
-
-# Rule filter (Phase 3): titles containing any of these (case-insensitive) are dropped.
-exclude_title_keywords:
-  - senior staff
-  - principal
-  - director
-  - intern
-  - sales
-  - vice president
-  - head of
-  - account executive
-  - recruiter
-
-# Rule filter (Phase 3): keep jobs whose location mentions one of these, or that are remote.
-allowed_locations:
-  - chennai
-  - bengaluru
-  - bangalore
-  - india
-  - remote

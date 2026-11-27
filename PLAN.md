@@ -76,7 +76,7 @@ profile {
 companies {
   id: uuid (PK)
   name: text
-  source: text                   -- 'greenhouse' | 'lever' | 'ashby'
+  source: text                   -- 'greenhouse' | 'lever' | 'ashby' | 'workday' | 'aggregator_only'
   board_token: text              -- e.g. greenhouse board token / lever company slug
   active: boolean default true
   created_at: timestamptz
@@ -88,7 +88,7 @@ companies {
 ```
 jobs {
   id: uuid (PK)
-  source: text                   -- 'greenhouse' | 'lever' | 'ashby' | 'adzuna'
+  source: text                   -- 'greenhouse' | 'lever' | 'ashby' | 'adzuna' | 'remotive' | 'remoteok' | 'jooble' | 'workday'
   external_id: text
   company_name: text
   title: text
@@ -99,6 +99,7 @@ jobs {
   posted_at: timestamptz
   dedupe_hash: text UNIQUE       -- sha256(lower(company|title|location))
   normalized: jsonb null         -- JobRequirements schema (Gemini)
+  is_watchlist: boolean default false  -- aggregator job from a companies.yaml watchlist company (0002)
   embedding: vector(384)
   first_seen_at: timestamptz
   created_at: timestamptz
@@ -315,6 +316,8 @@ Each fetcher returns `list[JobIn]` (Pydantic model: source, external_id, company
 - [ ] `graph/build.py`: LangGraph `StateGraph(PipelineState)` with nodes `fetch → dedupe_store → rule_filter → embed_and_vector_filter → normalize → rerank → notify → finalize_run`; conditional edge that skips to `finalize_run` when there are no new jobs
 - [ ] `notify/telegram.py`: `sendMessage` with `parse_mode=HTML`; top 10 un-notified matches with `llm_score ≥ 60`: score, title, company, location, 1-line summary, missing skills, apply link; then `mark_notified`
 - [ ] Send a short "no strong matches today" message when nothing qualifies
+- [ ] Prefix `jobs.is_watchlist` matches with ⭐ in the digest
+- [ ] Credit aggregator sources next to their link ("via Remotive", "via Remote OK") and link to the job URL exactly as stored — both APIs' terms require it (also on the dashboard in Phase 4)
 - [ ] `main.py` CLI: `--fetch-only`, `--dry-run` (no Telegram, no DB writes for matches), default = full run
 - [ ] `.github/workflows/daily.yml`: `on: schedule: - cron: "30 2 * * *"` (08:00 IST) + `workflow_dispatch`; steps: checkout → `astral-sh/setup-uv` → cache `~/.cache/huggingface` and uv cache → `uv sync` → `uv run python -m jobradar.main`; secrets from repo Actions secrets
 - [ ] On failure, the workflow sends a Telegram alert (`if: failure()` step with curl)
