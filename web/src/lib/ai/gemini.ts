@@ -37,6 +37,8 @@ export async function generateJson<T>(
     text = response.text;
   } catch (error) {
     const status = (error as { status?: number }).status;
+    // Server log only; the SDK's messages don't include the API key.
+    console.error("Gemini call failed:", status ?? "", (error as Error).message?.slice(0, 300));
     throw new GeminiUnavailableError(
       status === 429
         ? "Gemini's free-tier limit is used up for now. Try again later."
