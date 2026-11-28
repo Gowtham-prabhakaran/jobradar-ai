@@ -27,6 +27,8 @@ next-env.d.ts
 # Local tooling
 .mcp.json
 .claude/
+.agents/
+skills-lock.json
 .superpowers/
 .vercel/
 .DS_Store
