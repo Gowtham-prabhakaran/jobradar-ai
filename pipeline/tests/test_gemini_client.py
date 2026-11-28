@@ -53,6 +53,7 @@ def _settings(**overrides: Any) -> Settings:
         "gemini_fast_model": "fast-model",
         "gemini_smart_model": "smart-model",
         "gemini_call_delay_sec": 4.0,
+        "gemini_smart_call_delay_sec": 12.0,
         "supabase_url": "https://x.supabase.co",
         "supabase_service_role_key": SecretStr("s"),
     }
@@ -91,22 +92,40 @@ def test_structured_parses_json_into_schema_with_low_temperature() -> None:
     assert client.calls == 1
 
 
-def test_calls_are_spaced_by_the_configured_delay() -> None:
+def test_fast_model_calls_are_spaced_by_the_fast_delay() -> None:
+    client, _, sleeps = _client(['{"score": 1, "note": "a"}', '{"score": 2, "note": "b"}'])
+    client.structured("p", Answer, model=client.fast_model)
+    client.structured("p", Answer, model=client.fast_model)
+    assert sleeps == [4.0]  # no wait before the first call
+
+
+def test_smart_model_calls_are_spaced_by_the_smart_delay() -> None:
+    """Flash allows 5 requests/minute on the free tier (Flash-Lite 15), so it needs 12 s gaps."""
     client, _, sleeps = _client(['{"score": 1, "note": "a"}', '{"score": 2, "note": "b"}'])
     client.structured("p", Answer, model=client.smart_model)
     client.structured("p", Answer, model=client.smart_model)
-    assert sleeps == [4.0]  # no wait before the first call
+    assert sleeps == [12.0]
+
+
+def test_each_model_is_paced_independently() -> None:
+    """Rate limits are per model: switching from fast to smart needs no wait."""
+    client, _, sleeps = _client(['{"score": 1, "note": "a"}'] * 3)
+    client.structured("p", Answer, model=client.fast_model)
+    client.structured("p", Answer, model=client.smart_model)
+    assert sleeps == []
+    client.structured("p", Answer, model=client.fast_model)
+    assert sleeps == [4.0]
 
 
 def test_pacing_counts_from_the_previous_call_start() -> None:
     """A slow call already used up the gap, so the next one need not wait the full delay."""
     now = [100.0]
     client, models, sleeps = _client(['{"score": 1, "note": "a"}'] * 3, clock=lambda: now[0])
-    client.structured("p", Answer, model=client.smart_model)  # starts at t=100
+    client.structured("p", Answer, model=client.fast_model)  # starts at t=100
     now[0] = 110.0  # 10 s later: more than the 4 s gap
-    client.structured("p", Answer, model=client.smart_model)
+    client.structured("p", Answer, model=client.fast_model)
     now[0] = 111.5  # 1.5 s after the previous start
-    client.structured("p", Answer, model=client.smart_model)
+    client.structured("p", Answer, model=client.fast_model)
     assert sleeps == [pytest.approx(2.5)]
     assert len(models.calls) == 3
 

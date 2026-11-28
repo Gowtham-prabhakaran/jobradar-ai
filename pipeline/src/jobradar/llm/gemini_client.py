@@ -71,7 +71,16 @@ class GeminiClient:
         assert settings.gemini_smart_model
         self.fast_model: str = settings.gemini_fast_model
         self.smart_model: str = settings.gemini_smart_model
-        self._delay = settings.gemini_call_delay_sec
+        # Free-tier rate limits are per model (AI Studio, 2026-11-28): Flash-Lite 15 requests/min,
+        # Flash 5/min. One shared 4 s gap let re-ranking hit 7/min and burn daily quota on 429s.
+        self._delays = {
+            self.fast_model: settings.gemini_call_delay_sec,
+            self.smart_model: settings.gemini_smart_call_delay_sec,
+        }
+        if self.fast_model == self.smart_model:  # one model, one limit: use the stricter gap
+            self._delays[self.fast_model] = max(
+                settings.gemini_call_delay_sec, settings.gemini_smart_call_delay_sec
+            )
         # Measured 2026-11-28: rerank calls usually take ~8 s but occasionally hang for minutes.
         # A timeout turns a hang into a retry instead of a stalled run.
         self.request_timeout_ms = REQUEST_TIMEOUT_MS
@@ -81,25 +90,27 @@ class GeminiClient:
         )
         self._sleep = sleep
         self._clock = clock
-        self._last_start: float | None = None
+        self._last_start: dict[str, float] = {}
         self._max_calls = max_calls
         self._retry_wait = retry_wait
         self.calls = 0
         self.quota_exhausted = False
 
-    def _pace(self) -> None:
-        """Keep at least ``delay`` seconds between request *starts* (the free-tier rate limit);
-        time already spent waiting on a slow response counts towards the gap."""
-        if self._last_start is not None:
-            remaining = self._delay - (self._clock() - self._last_start)
+    def _pace(self, model: str) -> None:
+        """Keep each model's gap between request *starts* (its free-tier rate limit); time
+        already spent waiting on a slow response counts towards the gap."""
+        last = self._last_start.get(model)
+        if last is not None:
+            delay = self._delays.get(model, max(self._delays.values()))
+            remaining = delay - (self._clock() - last)
             if remaining > 0:
                 self._sleep(remaining)
-        self._last_start = self._clock()
+        self._last_start[model] = self._clock()
 
     def _request(self, prompt: str, schema: type[BaseModel], model: str) -> str:
         if self._max_calls is not None and self.calls >= self._max_calls:
             raise GeminiBudgetExceededError(f"Gemini budget of {self._max_calls} requests used")
-        self._pace()
+        self._pace(model)
         self.calls += 1
         response = self._client.models.generate_content(
             model=model,

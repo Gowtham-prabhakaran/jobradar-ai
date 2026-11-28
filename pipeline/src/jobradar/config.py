@@ -30,7 +30,10 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_fast_model: str | None = None
     gemini_smart_model: str | None = None
+    # Seconds between request starts, per model. Free tier: Flash-Lite 15 RPM (4 s),
+    # Flash 5 RPM (12 s). Check the limits in AI Studio if you change models.
     gemini_call_delay_sec: float = Field(default=4.0, ge=0)
+    gemini_smart_call_delay_sec: float = Field(default=12.0, ge=0)
     max_normalize: int = Field(default=40, ge=0)
     max_rerank: int = Field(default=20, ge=0)
     # DECISION: 0.68, not PLAN.md's 0.45. bge-small scores every rule-passing job >= 0.50
