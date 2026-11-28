@@ -365,24 +365,24 @@ Each fetcher returns `list[JobIn]` (Pydantic model: source, external_id, company
 ### Tasks
 
 #### Authentication
-- [ ] Supabase Auth email magic link; `/login` page with email input
-- [ ] `middleware.ts` refreshes the session and redirects unauthenticated users to `/login`
-- [ ] Reject sign-in for any email ≠ `ALLOWED_EMAIL` (check in the auth callback route and sign out)
-- [ ] Enable RLS on all tables; policies allow `select/update` only where `auth.jwt() ->> 'email' = '<owner email>'`; the pipeline uses the service role key, which bypasses RLS
+- [x] Supabase Auth owner sign-in; `/login` page (DECISION: email + password instead of magic link, see CONTEXT.md)
+- [x] `middleware.ts` refreshes the session and redirects unauthenticated users to `/login`
+- [x] Reject sign-in for any email ≠ `ALLOWED_EMAIL` (checked in the login action and in middleware on every request)
+- [x] Enable RLS on all tables; policies allow `select/update` only where `auth.jwt() ->> 'email' = '<owner email>'`; the pipeline uses the service role key, which bypasses RLS
 
 #### Extension 1 — Referral Outreach Drafts
-- [ ] On `/matches/[id]`, a "Draft referral request" dialog: inputs `contact_name`, `contact_relation`, `channel`, optional note
-- [ ] Route handler `app/api/outreach/route.ts` (Node runtime): Zod-validate input → load match + job + profile → call Gemini (`@google/genai`, `GEMINI_SMART_MODEL`) with `prompts/outreach.v1` → save to `outreach_drafts` → return draft
-- [ ] Prompt rules: under 120 words for LinkedIn and 180 for email; mention the specific role and job link, the shared connection and 2 matched skills; polite, no exaggeration, no attachments
-- [ ] UI: editable textarea + Copy button. **No send button.**
+- [x] On `/matches/[id]`, a "Draft referral request" dialog: inputs `contact_name`, `contact_relation`, `channel`, optional note
+- [x] Route handler `app/api/outreach/route.ts` (Node runtime): Zod-validate input → load match + job + profile → call Gemini (`@google/genai`, `GEMINI_SMART_MODEL`) with `prompts/outreach.v1` → save to `outreach_drafts` → return draft
+- [x] Prompt rules: under 120 words for LinkedIn and 180 for email; mention the specific role and job link, the shared connection and 2 matched skills; polite, no exaggeration, no attachments
+- [x] UI: editable textarea + Copy button. **No send button.**
 
 #### Extension 2 — Skill-Gap Insights
-- [ ] `/insights` page: SQL aggregate over `matches.reasons->'missing_skills'` for matches with `llm_score ≥ 60` in the last 30 days → top 15 missing skills with frequency bar chart
-- [ ] Also show the top matched skills and match count per week
+- [x] `/insights` page: SQL aggregate over `matches.reasons->'missing_skills'` for matches with `llm_score ≥ 60` in the last 30 days → top 15 missing skills with frequency bar chart
+- [x] Also show the top matched skills and match count per week
 
 #### Extension 3 — Resume Tailoring Suggestions
-- [ ] On `/matches/[id]`, a "Tailor my resume" button → route handler → Gemini returns `{ reorder_suggestions[], rephrase_suggestions[{original, suggested, reason}], keywords_to_add_if_true[] }`
-- [ ] Prompt must only rephrase existing experience and must label keywords as "add only if true"
+- [x] On `/matches/[id]`, a "Tailor my resume" button → route handler → Gemini returns `{ reorder_suggestions[], rephrase_suggestions[{original, suggested, reason}], keywords_to_add_if_true[] }`
+- [x] Prompt must only rephrase existing experience and must label keywords as "add only if true"
 
 **✅ Deliverable:** Only the owner's email can log in; drafts, insights and tailoring suggestions work on real matches.
 

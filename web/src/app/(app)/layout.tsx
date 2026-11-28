@@ -1,7 +1,11 @@
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 
 import { AppNav } from "@/components/features/AppNav";
 import { ThemeToggle } from "@/components/features/ThemeToggle";
+import { Button } from "@/components/ui/button";
+
+import { signOut } from "./actions";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -14,9 +18,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           >
             Job<span className="text-primary">Radar</span>
           </Link>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
             <AppNav />
             <ThemeToggle />
+            <form action={signOut}>
+              <Button type="submit" variant="ghost" size="icon" aria-label="Sign out">
+                <LogOut className="size-4" aria-hidden />
+              </Button>
+            </form>
           </div>
         </div>
       </header>

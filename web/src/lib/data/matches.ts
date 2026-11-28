@@ -1,6 +1,6 @@
-// Server-only data access for the dashboard. All reads go through here, so Phase 5 can swap the
-// admin client for the signed-in session client in one place.
-import { createAdminClient } from "@/lib/supabase/admin";
+// Server-only data access for the dashboard, through the signed-in owner's session: the database's
+// owner-only RLS policies (migration 0003) decide what is visible. No service-role key in the web app.
+import { createClient } from "@/lib/supabase/server";
 import { type MatchFilters, type MatchStatus, statusesFor } from "@/lib/matches/filters";
 import { finalScore } from "@/lib/matches/scoring";
 import type { Json, Tables } from "@/types/db";
@@ -82,7 +82,7 @@ const MATCH_COLUMNS =
   "jobs!inner(title, company_name, location, remote, url, source, is_watchlist, posted_at)";
 
 export async function listMatches(filters: MatchFilters): Promise<MatchSummary[]> {
-  let query = createAdminClient()
+  let query = (await createClient())
     .from("matches")
     .select(MATCH_COLUMNS)
     .in("status", statusesFor(filters.status))
@@ -99,7 +99,9 @@ export async function listMatches(filters: MatchFilters): Promise<MatchSummary[]
 }
 
 export async function getMatch(id: string): Promise<MatchDetail | null> {
-  const { data, error } = await createAdminClient()
+  const { data, error } = await (
+    await createClient()
+  )
     .from("matches")
     .select(MATCH_COLUMNS.replace("posted_at)", "posted_at, description_text)"))
     .eq("id", id)
@@ -109,6 +111,59 @@ export async function getMatch(id: string): Promise<MatchDetail | null> {
   if (!data) return null;
   const summary = toSummary(data);
   return { ...summary, job: { ...summary.job, description: data.jobs?.description_text ?? "" } };
+}
+
+/** Everything the AI features need about one match: the job, its requirements and the profile. */
+export async function getAiContext(matchId: string) {
+  const match = await getMatch(matchId);
+  if (!match) return null;
+  const supabase = await createClient();
+  const [{ data: job }, { data: profile }] = await Promise.all([
+    supabase.from("matches").select("jobs!inner(normalized)").eq("id", matchId).maybeSingle(),
+    supabase.from("profile").select("summary_text, resume_text").limit(1).maybeSingle(),
+  ]);
+  const jobs = (job as { jobs?: { normalized?: unknown } } | null)?.jobs;
+  return {
+    match,
+    requirements: jobs?.normalized ?? null,
+    profileSummary: profile?.summary_text ?? "",
+    resumeText: profile?.resume_text ?? null,
+  };
+}
+
+export async function saveOutreachDraft(row: {
+  match_id: string;
+  contact_name: string;
+  contact_relation: string;
+  channel: string;
+  draft: string;
+}): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("outreach_drafts").insert(row);
+  if (error) throw new Error(`Could not save the draft: ${error.message}`);
+}
+
+export type SkillCount = { skill: string; matches: number };
+
+/** Skill-gap insights over strong (>= 60) matches from the last `days` days. */
+export async function getSkillInsights(days = 30) {
+  const supabase = await createClient();
+  const since = new Date(Date.now() - 8 * 7 * 86_400_000).toISOString();
+  const [{ data: skills, error }, { data: recent, error: recentError }] = await Promise.all([
+    supabase.rpc("skill_insights", { days, min_score: 60 }),
+    supabase.from("matches").select("created_at").gte("created_at", since),
+  ]);
+  if (error || recentError) throw new Error("Could not load insights.");
+  const pick = (kind: string): SkillCount[] =>
+    (skills ?? [])
+      .filter((row) => row.kind === kind)
+      .slice(0, 15)
+      .map((row) => ({ skill: row.skill, matches: Number(row.matches) }));
+  return {
+    missing: pick("missing"),
+    matched: pick("matched"),
+    matchDates: (recent ?? []).map((row) => row.created_at),
+  };
 }
 
 export type RunRow = Pick<
@@ -125,7 +180,9 @@ export type RunRow = Pick<
 >;
 
 export async function listRuns(limit = 30): Promise<RunRow[]> {
-  const { data, error } = await createAdminClient()
+  const { data, error } = await (
+    await createClient()
+  )
     .from("runs")
     .select(
       "id, started_at, finished_at, status, jobs_fetched, jobs_new, jobs_reranked, gemini_calls, error",
@@ -137,6 +194,6 @@ export async function listRuns(limit = 30): Promise<RunRow[]> {
 }
 
 export async function setMatchStatus(id: string, status: MatchStatus): Promise<void> {
-  const { error } = await createAdminClient().from("matches").update({ status }).eq("id", id);
+  const { error } = await (await createClient()).from("matches").update({ status }).eq("id", id);
   if (error) throw new Error(`Could not update match: ${error.message}`);
 }
