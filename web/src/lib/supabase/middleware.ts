@@ -4,7 +4,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { isAllowedEmail } from "@/lib/auth/allowed";
 import type { Database } from "@/types/db";
 
-const PUBLIC_PATHS = ["/login", "/auth/"];
+const PUBLIC_PATHS = ["/login"];
 
 /** Refresh the Supabase session cookie and keep everyone but the owner out. */
 export async function updateSession(request: NextRequest) {

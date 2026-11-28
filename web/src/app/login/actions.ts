@@ -1,43 +1,32 @@
 "use server";
 
-import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { isAllowedEmail, safeNextPath } from "@/lib/auth/allowed";
 import { createClient } from "@/lib/supabase/server";
 
-export type LoginState = { status: "idle" | "sent" | "error"; message?: string };
+export type LoginState = { status: "idle" | "error"; message?: string };
 
-const Email = z.email();
+const Credentials = z.object({ email: z.email(), password: z.string().min(1).max(200) });
 
-export async function sendMagicLink(_prev: LoginState, form: FormData): Promise<LoginState> {
-  const parsed = Email.safeParse(String(form.get("email") ?? "").trim());
-  if (!parsed.success) return { status: "error", message: "Enter a valid email address." };
+// One message for every failure, so the form never reveals which email may sign in.
+const WRONG: LoginState = { status: "error", message: "Email or password is incorrect." };
 
-  // Same reply whether or not the email is allowed, so the page doesn't reveal the owner's
-  // address. Only the allowed email gets a link (and only it can pass the callback check).
-  const sent: LoginState = {
-    status: "sent",
-    message: "If that address can sign in, a link is on its way. Check your inbox.",
-  };
-  if (!isAllowedEmail(parsed.data, process.env.ALLOWED_EMAIL)) return sent;
-
-  const h = await headers();
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-  const next = safeNextPath(String(form.get("next") ?? ""));
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email: parsed.data,
-    options: { emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}` },
+export async function signIn(_prev: LoginState, form: FormData): Promise<LoginState> {
+  const parsed = Credentials.safeParse({
+    email: String(form.get("email") ?? "").trim(),
+    password: String(form.get("password") ?? ""),
   });
+  if (!parsed.success) return WRONG;
+  if (!isAllowedEmail(parsed.data.email, process.env.ALLOWED_EMAIL)) return WRONG;
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
-    return {
-      status: "error",
-      message:
-        error.status === 429
-          ? "Supabase's email limit is reached (a few sign-in emails per hour on the free plan). Use the last link you received, or try again in up to an hour."
-          : "Couldn't send the link. Try again in a moment.",
-    };
+    return error.status === 429
+      ? { status: "error", message: "Too many attempts. Wait a few minutes and try again." }
+      : WRONG;
   }
-  return sent;
+  redirect(safeNextPath(String(form.get("next") ?? "")));
 }
