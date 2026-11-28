@@ -334,24 +334,24 @@ Each fetcher returns `list[JobIn]` (Pydantic model: source, external_id, company
 ### Tasks
 
 #### Design System
-- [ ] Tailwind theme: neutral base, one accent colour; dark mode via `class`
-- [ ] shadcn components: `npx shadcn@latest add button card badge input textarea select tabs dialog sonner skeleton table progress`
-- [ ] `components/features/ScoreBadge.tsx` (green ≥ 75, amber 60–74, grey < 60)
-- [ ] `components/features/SkillChips.tsx` (matched = solid, missing = outline)
-- [ ] Layout: `app/(app)/layout.tsx` with top nav (Matches, Insights, Runs) and mobile-friendly nav
+- [x] Tailwind theme: neutral base, one accent colour; dark mode via `class`
+- [x] shadcn components: `npx shadcn@latest add button card badge input textarea select tabs dialog sonner skeleton table progress`
+- [x] `components/features/ScoreBadge.tsx` (green ≥ 75, amber 60–74, grey < 60)
+- [x] `components/features/SkillChips.tsx` (matched = solid, missing = outline)
+- [x] Layout: `app/(app)/layout.tsx` with top nav (Matches, Insights, Runs) and mobile-friendly nav
 
 #### Screens
-- [ ] `/matches` — server component; list of match cards sorted by final score; filters (status, min score, remote only, last N days) via search params; each card shows ScoreBadge, title, company, location, summary, SkillChips and an Apply link
-- [ ] `/matches/[id]` — job detail: full description, fit reasons, status buttons (Interested / Applied / Not relevant) via server action `updateMatchStatus`
-- [ ] `/runs` — table of the last 30 runs: fetched / new / reranked / Gemini calls / status
-- [ ] `lib/supabase/server.ts` and `lib/supabase/client.ts` using `@supabase/ssr`
-- [ ] `types/db.ts` generated with `npx supabase gen types typescript` (or hand-written to match the schema)
+- [x] `/matches` — server component; list of match cards sorted by final score; filters (status, min score, remote only, last N days) via search params; each card shows ScoreBadge, title, company, location, summary, SkillChips and an Apply link
+- [x] `/matches/[id]` — job detail: full description, fit reasons, status buttons (Interested / Applied / Not relevant) via server action `updateMatchStatus`
+- [x] `/runs` — table of the last 30 runs: fetched / new / reranked / Gemini calls / status
+- [x] `lib/supabase/server.ts` and `lib/supabase/client.ts` using `@supabase/ssr`
+- [x] `types/db.ts` generated with `npx supabase gen types typescript` (or hand-written to match the schema)
 
 #### Polish
-- [ ] Responsive at 375px (primary use is mobile)
-- [ ] Loading skeletons for `/matches` via `loading.tsx`
-- [ ] Empty state: "No matches yet — the pipeline runs daily at 8 AM IST"
-- [ ] Toasts (sonner) on status update
+- [x] Responsive at 375px (primary use is mobile)
+- [x] Loading skeletons for `/matches` via `loading.tsx`
+- [x] Empty state: "No matches yet — the pipeline runs daily at 8 AM IST"
+- [x] Toasts (sonner) on status update
 
 **✅ Deliverable:** Dashboard lists real matches from Supabase; status changes persist after refresh; usable on a phone.
 
