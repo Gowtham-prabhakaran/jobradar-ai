@@ -33,6 +33,14 @@ jobs:
       JOOBLE_API_KEY: ${{ secrets.JOOBLE_API_KEY }}
       LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
       LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      # Non-secret run settings: repository *variables* (Settings > Secrets and variables >
+      # Actions > Variables). Defaults match the tested Flash-Lite setup (2026-11-28).
+      MAX_NORMALIZE: ${{ vars.MAX_NORMALIZE || '40' }}
+      MAX_RERANK: ${{ vars.MAX_RERANK || '40' }}
+      GEMINI_CALL_DELAY_SEC: ${{ vars.GEMINI_CALL_DELAY_SEC || '5' }}
+      GEMINI_SMART_CALL_DELAY_SEC: ${{ vars.GEMINI_SMART_CALL_DELAY_SEC || '5' }}
+      VECTOR_MIN_SIMILARITY: ${{ vars.VECTOR_MIN_SIMILARITY || '0.68' }}
+      ADZUNA_COUNTRY: ${{ vars.ADZUNA_COUNTRY || 'in' }}
       HF_HUB_DISABLE_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v4
