@@ -16,7 +16,7 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
     (error === "not_allowed"
       ? "That account can't use this dashboard."
       : error
-        ? "That sign-in link didn't work. It may have expired; request a new one."
+        ? "That sign-in link didn't work. Open it in the same browser you requested it from; links also expire after one use or an hour."
         : null);
   const isError = state.status === "error" || (state.status === "idle" && Boolean(error));
 

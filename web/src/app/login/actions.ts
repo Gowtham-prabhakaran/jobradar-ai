@@ -35,7 +35,7 @@ export async function sendMagicLink(_prev: LoginState, form: FormData): Promise<
       status: "error",
       message:
         error.status === 429
-          ? "Too many sign-in emails. Wait a minute and try again."
+          ? "Supabase's email limit is reached (a few sign-in emails per hour on the free plan). Use the last link you received, or try again in up to an hour."
           : "Couldn't send the link. Try again in a moment.",
     };
   }
