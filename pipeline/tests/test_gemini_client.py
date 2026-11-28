@@ -13,6 +13,7 @@ from jobradar.llm.gemini_client import (
     GeminiClient,
     GeminiError,
     GeminiNotConfiguredError,
+    GeminiOverloadedError,
     GeminiQuotaExhaustedError,
 )
 
@@ -143,6 +144,42 @@ def test_persistent_network_errors_become_gemini_error_not_a_crash() -> None:
         client.structured("p", Answer, model=client.fast_model)
     assert len(models.calls) == 4
     assert not client.quota_exhausted  # a slow network is not an exhausted quota
+
+
+def _overload() -> errors.ServerError:
+    return errors.ServerError(
+        503, {"error": {"code": 503, "message": "high demand", "status": "UNAVAILABLE"}}
+    )
+
+
+def test_two_overloaded_calls_in_a_row_open_the_circuit_for_that_model() -> None:
+    """Measured 2026-11-28: an overloaded model failed every call after ~3.5 min of retries."""
+    client, models, _ = _client([_overload()] * 8 + ['{"score": 3, "note": "ok"}'], retry_wait=0)
+
+    for _ in range(2):
+        with pytest.raises(GeminiError):
+            client.structured("p", Answer, model=client.smart_model)
+    attempts = len(models.calls)
+    assert attempts == 8  # 4 attempts per call
+
+    with pytest.raises(GeminiOverloadedError):
+        client.structured("p", Answer, model=client.smart_model)
+    assert len(models.calls) == attempts  # circuit open: no new request
+    assert client.overloaded_models == {"smart-model"}
+    # Other models are unaffected (rate limits and overload are per model).
+    assert client.structured("p", Answer, model=client.fast_model).score == 3
+
+
+def test_a_success_resets_the_overload_count() -> None:
+    script = [_overload()] * 4 + ['{"score": 1, "note": "a"}'] + [_overload()] * 4
+    client, _, _ = _client([*script, '{"score": 2, "note": "b"}'], retry_wait=0)
+    with pytest.raises(GeminiError):
+        client.structured("p", Answer, model=client.smart_model)
+    client.structured("p", Answer, model=client.smart_model)
+    with pytest.raises(GeminiError):
+        client.structured("p", Answer, model=client.smart_model)
+    # Not two in a row, so the next call is still attempted.
+    assert client.structured("p", Answer, model=client.smart_model).score == 2
 
 
 def test_real_client_gets_a_request_timeout() -> None:

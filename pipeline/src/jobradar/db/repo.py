@@ -298,6 +298,20 @@ def save_match(
     return _rows(response.data)[0]
 
 
+def unscored_match_job_ids(since: datetime, client: Client | None = None) -> list[str]:
+    """Job ids of matches created since ``since`` that still have no ``llm_score``."""
+    db = client or get_supabase()
+    response = (
+        db.table("matches")
+        .select("job_id")
+        .is_("llm_score", "null")
+        .gte("created_at", since.isoformat())
+        .limit(SELECT_PAGE_SIZE)
+        .execute()
+    )
+    return [str(r["job_id"]) for r in _rows(response.data)]
+
+
 def unnotified_matches(
     min_llm_score: int, limit: int = 200, client: Client | None = None
 ) -> list[dict[str, Any]]:

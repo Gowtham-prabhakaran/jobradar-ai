@@ -17,6 +17,7 @@ from jobradar.graph.state import PipelineState
 from jobradar.llm.gemini_client import (
     GeminiBudgetExceededError,
     GeminiError,
+    GeminiOverloadedError,
     GeminiQuotaExhaustedError,
 )
 from jobradar.llm.prompts import load_prompt
@@ -34,6 +35,8 @@ EMBED_DESCRIPTION_CHARS = 2000
 DIGEST_MIN_SCORE = 60
 DIGEST_SIZE = 10
 RETENTION_DAYS = 60
+# Matches saved without an llm_score (quota, overload) are re-ranked by later runs for this long.
+RETRY_UNSCORED_DAYS = 7
 
 
 class MissingProfileError(RuntimeError):
@@ -49,6 +52,7 @@ class Repo(Protocol):
     def get_jobs(self, ids: Sequence[str], columns: str = ...) -> list[dict[str, Any]]: ...
     def set_job_embeddings(self, embeddings: dict[str, list[float]]) -> None: ...
     def unmatched_job_ids(self, since: datetime) -> list[str]: ...
+    def unscored_match_job_ids(self, since: datetime) -> list[str]: ...
     def get_profile(self) -> dict[str, Any] | None: ...
     def set_job_normalized(self, job_id: str, normalized: dict[str, Any]) -> None: ...
     def save_match(
@@ -132,17 +136,23 @@ def fetch(state: PipelineState, deps: Deps) -> PipelineState:
 def dedupe_store(state: PipelineState, deps: Deps) -> PipelineState:
     new_ids = deps.repo.upsert_jobs(state.get("jobs", []))
     logger.info("Stored %d new jobs", len(new_ids))
-    return {"new_job_ids": new_ids, "jobs": []}  # drop the fetched list from state
+    # DECISION: matches saved without an llm_score (Gemini quota or overload) get another chance
+    # in every run; without this they were never re-ranked, because they already count as matched.
+    retry_ids = deps.repo.unscored_match_job_ids(deps.now() - timedelta(days=RETRY_UNSCORED_DAYS))
+    if retry_ids:
+        logger.info("Retrying %d matches that have no Gemini score yet", len(retry_ids))
+    # Drop the fetched list from state.
+    return {"new_job_ids": new_ids, "retry_job_ids": retry_ids, "jobs": []}
 
 
 def route_after_store(state: PipelineState) -> str:
-    has_work = state.get("new_job_ids") or state.get("backfill_since")
+    has_work = state.get("new_job_ids") or state.get("retry_job_ids") or state.get("backfill_since")
     return "rule_filter" if has_work else "finalize_run"
 
 
 @traced("rule_filter")
 def rule_filter(state: PipelineState, deps: Deps) -> PipelineState:
-    ids = list(state.get("new_job_ids", []))
+    ids = list(dict.fromkeys(state.get("new_job_ids", []) + state.get("retry_job_ids", [])))
     if state.get("backfill_since"):
         # One-time backfill: also rank stored jobs from the window that were never matched.
         since = datetime.fromisoformat(state["backfill_since"])
@@ -241,7 +251,7 @@ def normalize(state: PipelineState, deps: Deps) -> PipelineState:
             req: JobRequirements = deps.gemini.structured(
                 text, JobRequirements, model=deps.gemini.fast_model
             )
-        except (GeminiQuotaExhaustedError, GeminiBudgetExceededError) as exc:
+        except (GeminiQuotaExhaustedError, GeminiBudgetExceededError, GeminiOverloadedError) as exc:
             logger.warning("Stopping normalisation: %s", exc)
             break
         except GeminiError as exc:
@@ -281,7 +291,11 @@ def rerank(state: PipelineState, deps: Deps) -> PipelineState:
             )
             try:
                 fit = deps.gemini.structured(text, FitAssessment, model=deps.gemini.smart_model)
-            except (GeminiQuotaExhaustedError, GeminiBudgetExceededError) as exc:
+            except (
+                GeminiQuotaExhaustedError,
+                GeminiBudgetExceededError,
+                GeminiOverloadedError,
+            ) as exc:
                 logger.warning("Stopping re-rank; saving the rest without llm_score: %s", exc)
                 quota_left = False
             except GeminiError as exc:

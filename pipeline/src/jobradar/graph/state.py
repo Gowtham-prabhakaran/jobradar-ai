@@ -17,6 +17,7 @@ class PipelineState(TypedDict, total=False):
     jobs: list[JobIn]
     jobs_fetched: int
     new_job_ids: list[str]
+    retry_job_ids: list[str]  # unscored matches from recent runs, re-ranked again
     # rule_filter / embed_and_vector_filter / normalize
     candidate_ids: list[str]
     vector_scores: dict[str, float]

@@ -13,7 +13,7 @@ from jobradar.companies_config import CompaniesConfig
 from jobradar.config import Settings
 from jobradar.graph.build import build_graph
 from jobradar.graph.nodes import Deps, MissingProfileError
-from jobradar.llm.gemini_client import GeminiQuotaExhaustedError
+from jobradar.llm.gemini_client import GeminiOverloadedError, GeminiQuotaExhaustedError
 from jobradar.llm.schemas import FitAssessment, JobRequirements
 from jobradar.sources.models import Company, JobIn
 from jobradar.sources.registry import SourceSettings
@@ -75,6 +75,8 @@ class FakeRepo:
     deleted_before: datetime | None = None
     backfill_ids: list[str] = field(default_factory=list)
     unmatched_calls: list[datetime] = field(default_factory=list)
+    unscored_ids: list[str] = field(default_factory=list)
+    unscored_calls: list[datetime] = field(default_factory=list)
 
     def get_active_companies(self) -> list[Company]:
         return []
@@ -111,6 +113,10 @@ class FakeRepo:
     def unmatched_job_ids(self, since: datetime) -> list[str]:
         self.unmatched_calls.append(since)
         return [i for i in self.backfill_ids if i not in self.matches]
+
+    def unscored_match_job_ids(self, since: datetime) -> list[str]:
+        self.unscored_calls.append(since)
+        return [i for i in self.unscored_ids if self.matches.get(i, {}).get("llm_score") is None]
 
     def get_profile(self) -> dict[str, Any] | None:
         return self.profile
@@ -157,10 +163,13 @@ class FakeGemini:
     fast_model = "fast"
     smart_model = "smart"
 
-    def __init__(self, fail_rerank_after: int | None = None) -> None:
+    def __init__(
+        self, fail_rerank_after: int | None = None, failure: type[Exception] | None = None
+    ) -> None:
         self.calls = 0
         self.prompts: list[tuple[str, str]] = []
         self.fail_rerank_after = fail_rerank_after
+        self.failure = failure or GeminiQuotaExhaustedError
         self.reranks = 0
 
     def structured(self, prompt: str, schema: type[BaseModel], *, model: str) -> Any:
@@ -176,7 +185,7 @@ class FakeGemini:
                 domain="AI",
             )
         if self.fail_rerank_after is not None and self.reranks >= self.fail_rerank_after:
-            raise GeminiQuotaExhaustedError("quota")
+            raise self.failure("gemini unavailable")
         self.reranks += 1
         return FitAssessment(
             llm_score=82,
@@ -341,3 +350,35 @@ def test_missing_profile_fails_with_a_clear_error() -> None:
     sent: list[str] = []
     with pytest.raises(MissingProfileError, match="upload_resume"):
         _run(_deps(repo, gemini, sent))
+
+
+def test_overloaded_model_stops_rerank_and_saves_the_rest_unscored() -> None:
+    repo, gemini = FakeRepo(), FakeGemini(fail_rerank_after=1, failure=GeminiOverloadedError)
+    sent: list[str] = []
+    _run(_deps(repo, gemini, sent))
+
+    assert repo.matches["j1"]["llm_score"] == 82
+    assert repo.matches["j2"]["llm_score"] is None
+    assert repo.finished["status"] == "success"
+
+
+def test_unscored_matches_from_the_last_week_are_retried_even_without_new_jobs() -> None:
+    repo, gemini = FakeRepo(new_ids=[], unscored_ids=["j1", "j2"]), FakeGemini()
+    repo.matches["j1"] = {"job_id": "j1", "llm_score": None, "vector_score": 0.8, "reasons": None}
+    repo.matches["j2"] = {"job_id": "j2", "llm_score": None, "vector_score": 0.7, "reasons": None}
+    sent: list[str] = []
+
+    _run(_deps(repo, gemini, sent))
+
+    assert repo.unscored_calls == [NOW - timedelta(days=7)]
+    assert repo.matches["j1"]["llm_score"] == 82 and repo.matches["j2"]["llm_score"] == 82
+    assert len(sent) == 1 and "LLM Engineer" in sent[0]
+    assert repo.finished["jobs_new"] == 0 and repo.finished["jobs_reranked"] == 2
+
+
+def test_nothing_new_and_nothing_unscored_still_skips_to_finalize() -> None:
+    repo, gemini = FakeRepo(new_ids=[], unscored_ids=[]), FakeGemini()
+    sent: list[str] = []
+    _run(_deps(repo, gemini, sent))
+    assert gemini.calls == 0 and sent == []
+    assert repo.unscored_calls == [NOW - timedelta(days=7)]

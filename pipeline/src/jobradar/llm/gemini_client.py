@@ -25,6 +25,7 @@ T = TypeVar("T", bound=BaseModel)
 TEMPERATURE = 0.2
 MAX_ATTEMPTS = 4
 REQUEST_TIMEOUT_MS = 60_000
+OVERLOAD_TRIP = 2  # consecutive calls failing on 5xx/timeouts before a model is skipped
 RETRYABLE_SERVER_CODES = frozenset({500, 502, 503, 504})
 
 
@@ -42,6 +43,10 @@ class GeminiQuotaExhaustedError(GeminiError):
 
 class GeminiBudgetExceededError(GeminiError):
     """The per-run request budget is used up."""
+
+
+class GeminiOverloadedError(GeminiError):
+    """The model kept failing with 5xx/timeouts; it is skipped for the rest of this run."""
 
 
 class _GenaiClient(Protocol):
@@ -95,6 +100,19 @@ class GeminiClient:
         self._retry_wait = retry_wait
         self.calls = 0
         self.quota_exhausted = False
+        # Per-model overload circuit-breaker (measured 2026-11-28: an overloaded model failed every
+        # call after ~3.5 min of retries, so a run would spend ~40 min failing job after job).
+        self.overloaded_models: set[str] = set()
+        self._consecutive_failures: dict[str, int] = {}
+
+    def _record_server_failure(self, model: str) -> None:
+        count = self._consecutive_failures.get(model, 0) + 1
+        self._consecutive_failures[model] = count
+        if count >= OVERLOAD_TRIP:
+            self.overloaded_models.add(model)
+            logger.warning(
+                "Gemini %s overloaded (%d failed calls in a row); skipping it", model, count
+            )
 
     def _pace(self, model: str) -> None:
         """Keep each model's gap between request *starts* (its free-tier rate limit); time
@@ -128,6 +146,8 @@ class GeminiClient:
         """Call ``model`` with a JSON response schema and return the validated object."""
         if self.quota_exhausted:
             raise GeminiQuotaExhaustedError("Gemini quota exhausted earlier in this run")
+        if model in self.overloaded_models:
+            raise GeminiOverloadedError(f"Gemini {model} overloaded earlier in this run")
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
                 text = self._request(prompt, schema, model)
@@ -146,6 +166,7 @@ class GeminiClient:
                         raise GeminiQuotaExhaustedError(
                             "Gemini returned 429 after retries"
                         ) from exc
+                    self._record_server_failure(model)
                     raise GeminiError(f"Gemini error {exc.code} after retries") from exc
                 wait = self._retry_wait * 2 ** (attempt - 1)
                 logger.info("Gemini %s; retrying in %.0fs (attempt %d)", exc.code, wait, attempt)
@@ -153,10 +174,12 @@ class GeminiClient:
             except Exception as exc:  # timeouts and network errors from the SDK's HTTP client
                 name = type(exc).__name__
                 if attempt == MAX_ATTEMPTS:
+                    self._record_server_failure(model)
                     raise GeminiError(f"Gemini request failed after retries: {name}") from exc
                 wait = self._retry_wait * 2 ** (attempt - 1)
                 logger.info("Gemini %s; retrying in %.0fs (attempt %d)", name, wait, attempt)
                 self._sleep(wait)
+        self._consecutive_failures[model] = 0  # the model answered
         try:
             return schema.model_validate_json(text)
         except ValidationError as exc:
