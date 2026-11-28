@@ -9,7 +9,9 @@ Default: the full LangGraph pipeline (fetch -> filter -> Gemini rank -> Telegram
 from __future__ import annotations
 
 import argparse
+import io
 import logging
+import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -53,6 +55,14 @@ def build_parser() -> argparse.ArgumentParser:
         "(one-time catch-up; same filters and Gemini cap).",
     )
     return parser
+
+
+def use_utf8_stdout() -> None:
+    """Windows consoles and redirected output default to cp1252, which cannot print the digest's
+    emoji (a dry run failed on 🎯). Switch stdout/stderr to UTF-8."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper) and stream.encoding.lower() != "utf-8":
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 def describe_error(exc: BaseException) -> str:
@@ -146,6 +156,7 @@ def run_pipeline(*, dry_run: bool, backfill_days: int | None = None) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    use_utf8_stdout()
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
