@@ -37,14 +37,23 @@ exclude_title_keywords:
   - consultant
   - lead generation
 
-# Rule filter (Phase 3): keep jobs whose location mentions one of these, or that are remote.
+# Rule filter: keep jobs whose location names one of these (whole words, any case)...
 allowed_locations:
   - chennai
   - bengaluru
   - bangalore
   - hyderabad
   - india
-  - remote
+
+# ...or remote jobs that are open to you: location blank / "Remote" / "Anywhere", or naming one of
+# these regions. "Remote - US" or a remote role based in New York does not pass.
+remote_regions:
+  - india
+  - apac
+  - asia
+  - worldwide
+  - anywhere
+  - global
 
 # Aggregator jobs (Jooble, Remotive, RemoteOK) from these companies get jobs.is_watchlist = true.
 aggregator_company_watchlist:

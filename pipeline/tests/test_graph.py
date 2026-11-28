@@ -22,10 +22,12 @@ NOW = datetime(2026, 11, 28, 2, 30, tzinfo=UTC)
 
 JOBS: dict[str, dict[str, Any]] = {
     "j1": {"title": "LLM Engineer", "location": "Chennai", "remote": False, "sim": 0.80},
-    "j2": {"title": "AI Engineer", "location": "Berlin", "remote": True, "sim": 0.70},
+    "j2": {"title": "AI Engineer", "location": "Remote - India", "remote": True, "sim": 0.70},
     "j3": {"title": "ML Engineer", "location": "Hyderabad", "remote": False, "sim": 0.66},
     "j4": {"title": "Director of AI", "location": "Chennai", "remote": False, "sim": 0.90},
     "j5": {"title": "Data Scientist", "location": "London", "remote": False, "sim": 0.95},
+    # US-only remote: must be dropped by the remote rule even though it is the most similar.
+    "j6": {"title": "Backend Engineer", "location": "New York City", "remote": True, "sim": 0.99},
 }
 
 
@@ -50,6 +52,7 @@ COMPANIES = CompaniesConfig(
     locations=["Chennai"],
     exclude_title_keywords=["director"],
     allowed_locations=["chennai", "hyderabad"],
+    remote_regions=["india", "worldwide"],
     aggregator_company_watchlist=[],
     companies=[],
 )
@@ -228,7 +231,8 @@ def test_full_run_filters_ranks_notifies_and_finalizes() -> None:
     sent: list[str] = []
     state = _run(_deps(repo, gemini, sent))
 
-    # Rule filter: j4 (director) and j5 (London, onsite) dropped; j2 kept because remote.
+    # Rule filter: j4 (director), j5 (London, onsite), j6 (US-only remote) dropped;
+    # j2 kept: remote and open to India.
     assert set(repo.embeddings) == {"j1", "j2", "j3"}
     # Vector filter: j3 (0.66) is just below the 0.68 threshold; scores are exact cosines.
     assert set(state["vector_scores"]) == {"j1", "j2"}
@@ -256,7 +260,7 @@ def test_full_run_filters_ranks_notifies_and_finalizes() -> None:
         "run_id": "run-1",
         "status": "success",
         "jobs_fetched": 5,
-        "jobs_new": 5,
+        "jobs_new": 6,
         "jobs_reranked": 2,
         "gemini_calls": 4,
     }

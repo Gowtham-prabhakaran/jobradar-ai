@@ -50,6 +50,7 @@ class CompaniesConfig(BaseModel):
     locations: list[str]
     exclude_title_keywords: list[str] = Field(default_factory=list)
     allowed_locations: list[str] = Field(default_factory=list)
+    remote_regions: list[str] = Field(default_factory=list)
     aggregator_company_watchlist: list[str] = Field(default_factory=list)
     companies: list[CompanyEntry]
 

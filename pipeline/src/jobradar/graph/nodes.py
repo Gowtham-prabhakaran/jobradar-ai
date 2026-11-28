@@ -159,6 +159,7 @@ def rule_filter(state: PipelineState, deps: Deps) -> PipelineState:
             bool(r.get("remote")),
             deps.companies.exclude_title_keywords,
             deps.companies.allowed_locations,
+            deps.companies.remote_regions,
         )
     ]
     logger.info("Rule filter kept %d of %d jobs", len(keep), len(rows))
