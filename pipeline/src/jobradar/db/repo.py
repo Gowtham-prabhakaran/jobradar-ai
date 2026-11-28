@@ -218,8 +218,10 @@ def upsert_profile(
     summary_text: str,
     embedding: Sequence[float],
     prompt_version: str,
+    resume_text: str,
     client: Client | None = None,
 ) -> dict[str, Any]:
+    """``resume_text`` is the PII-stripped resume (the text Gemini saw), used for tailoring."""
     db = client or get_supabase()
     row = {
         "singleton": True,
@@ -228,10 +230,17 @@ def upsert_profile(
         "summary_text": summary_text,
         "embedding": list(embedding),
         "prompt_version": prompt_version,
+        "resume_text": resume_text,
         "updated_at": datetime.now(UTC).isoformat(),
     }
     response = db.table("profile").upsert(row, on_conflict="singleton").execute()
     return _rows(response.data)[0]
+
+
+def set_profile_resume_text(resume_text: str, client: Client | None = None) -> None:
+    """Backfill the stripped resume text without re-parsing (no Gemini call)."""
+    db = client or get_supabase()
+    db.table("profile").update({"resume_text": resume_text}).eq("singleton", True).execute()
 
 
 # --- companies ---------------------------------------------------------------------------------

@@ -10,7 +10,9 @@ import { getMatch } from "@/lib/data/matches";
 import { formatAgo, sourceCredit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { OutreachDialog } from "./OutreachDialog";
 import { StatusActions } from "./StatusActions";
+import { TailorPanel } from "./TailorPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -118,6 +120,21 @@ export default async function MatchPage({ params }: Props) {
             <SkillChips matched={[]} missing={reasons.missingSkills} className="mt-1.5" />
           </div>
         )}
+      </section>
+
+      <section className="mt-8" aria-labelledby="act">
+        <h2 id="act" className="text-lg font-semibold">
+          Act on it
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Drafts and suggestions are for you to review. Nothing is sent or changed automatically.
+        </p>
+        <div className="mt-3 flex flex-col gap-4">
+          <div>
+            <OutreachDialog matchId={match.id} company={job.company} />
+          </div>
+          <TailorPanel matchId={match.id} />
+        </div>
       </section>
 
       <section className="mt-8 sm:mt-10" aria-labelledby="status">

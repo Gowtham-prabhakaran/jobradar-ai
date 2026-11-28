@@ -1,4 +1,5 @@
-// Generated from the Supabase schema (supabase gen types / Supabase MCP), 2026-11-28.
+// Generated from the Supabase schema (supabase gen types / Supabase MCP), 2026-11-28;
+// updated by hand for migration 0003 (profile.resume_text, is_owner, skill_insights).
 // Regenerate after every migration; keep the `Tables` helper at the bottom.
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
@@ -209,6 +210,7 @@ export type Database = {
           parsed: Json;
           prompt_version: string;
           raw_text_hash: string;
+          resume_text: string | null;
           singleton: boolean;
           summary_text: string;
           updated_at: string;
@@ -219,6 +221,7 @@ export type Database = {
           parsed: Json;
           prompt_version: string;
           raw_text_hash: string;
+          resume_text?: string | null;
           singleton?: boolean;
           summary_text: string;
           updated_at?: string;
@@ -229,6 +232,7 @@ export type Database = {
           parsed?: Json;
           prompt_version?: string;
           raw_text_hash?: string;
+          resume_text?: string | null;
           singleton?: boolean;
           summary_text?: string;
           updated_at?: string;
@@ -275,6 +279,11 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       insert_new_jobs: { Args: { new_jobs: Json }; Returns: string[] };
+      is_owner: { Args: Record<string, never>; Returns: boolean };
+      skill_insights: {
+        Args: { days?: number; min_score?: number };
+        Returns: { kind: string; skill: string; matches: number }[];
+      };
       match_jobs: {
         Args: { match_count: number; query_embedding: string; since: string };
         Returns: { job_id: string; similarity: number }[];

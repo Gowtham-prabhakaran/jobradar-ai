@@ -52,6 +52,10 @@ def main() -> int:
 
     existing = repo.get_profile()
     if existing and existing["raw_text_hash"] == text_hash(stripped) and not args.force:
+        if not existing.get("resume_text"):
+            repo.set_profile_resume_text(stripped)
+            print("Resume unchanged; saved its PII-stripped text for tailoring (no Gemini call).")
+            return 0
         print("Resume unchanged since the last upload; nothing to do (use --force to re-parse).")
         return 0
 
@@ -65,6 +69,7 @@ def main() -> int:
         summary_text=record.summary_text,
         embedding=record.embedding,
         prompt_version=record.prompt_version,
+        resume_text=record.stripped_text,
     )
     flush_tracing()
     profile = record.parsed
