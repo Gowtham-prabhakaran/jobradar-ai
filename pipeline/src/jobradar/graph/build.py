@@ -1,7 +1,7 @@
 """The LangGraph pipeline:
 
 fetch -> dedupe_store -> rule_filter -> embed_and_vector_filter -> normalize -> rerank -> notify
-      -> finalize_run, skipping straight to finalize_run when there are no new jobs.
+      -> finalize_run. With nothing new to rank, it skips to notify (a short "no new jobs" message).
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ def build_graph(deps: Deps) -> Any:
     graph.add_conditional_edges(
         "dedupe_store",
         nodes.route_after_store,
-        {"rule_filter": "rule_filter", "finalize_run": "finalize_run"},
+        {"rule_filter": "rule_filter", "notify": "notify"},
     )
     for (name, _), (next_name, _) in itertools.pairwise(ORDER[2:]):
         graph.add_edge(name, next_name)

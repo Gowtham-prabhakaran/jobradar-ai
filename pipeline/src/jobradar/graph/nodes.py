@@ -147,7 +147,9 @@ def dedupe_store(state: PipelineState, deps: Deps) -> PipelineState:
 
 def route_after_store(state: PipelineState) -> str:
     has_work = state.get("new_job_ids") or state.get("retry_job_ids") or state.get("backfill_since")
-    return "rule_filter" if has_work else "finalize_run"
+    # DECISION (owner-approved): a quiet day still goes through notify, which sends a short
+    # "no new jobs" message, so silence never looks the same as a broken pipeline.
+    return "rule_filter" if has_work else "notify"
 
 
 @traced("rule_filter")
@@ -359,6 +361,13 @@ def _digest_items_from_matches(rows: list[dict[str, Any]]) -> list[tuple[str, Di
 @traced("notify")
 def notify(state: PipelineState, deps: Deps) -> PipelineState:
     day = deps.now().date()
+    # A backfill re-examines stored jobs, so "no new jobs" would mislead there.
+    new_jobs: int | None = (
+        None
+        if state.get("backfill_since")
+        else len(state.get("new_job_ids", [])) + len(state.get("retry_job_ids", []))
+    )
+    counts = {"new_jobs": new_jobs, "checked": state.get("jobs_fetched")}
     if state.get("dry_run"):
         assessed = [a for a in state.get("assessments", []) if a["fit"]]
         jobs = _jobs_by_id(
@@ -378,10 +387,10 @@ def notify(state: PipelineState, deps: Deps) -> PipelineState:
             if a["fit"]["llm_score"] >= DIGEST_MIN_SCORE
         ]
         items = _digest_items_from_matches(rows)
-        return {"digest": format_digest([i for _, i in items], day=day), "notified": 0}
+        return {"digest": format_digest([i for _, i in items], day=day, **counts), "notified": 0}
 
     items = _digest_items_from_matches(deps.repo.unnotified_matches(DIGEST_MIN_SCORE))
-    text = format_digest([i for _, i in items], day=day)
+    text = format_digest([i for _, i in items], day=day, **counts)
     if deps.send_telegram is None:
         logger.warning("Telegram not configured; digest not sent")
         return {"digest": text, "notified": 0}

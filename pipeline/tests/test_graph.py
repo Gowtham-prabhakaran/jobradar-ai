@@ -275,11 +275,13 @@ def test_full_run_filters_ranks_notifies_and_finalizes() -> None:
     }
 
 
-def test_no_new_jobs_skips_straight_to_finalize() -> None:
+def test_quiet_day_skips_ranking_but_still_sends_a_short_message() -> None:
     repo, gemini = FakeRepo(new_ids=[]), FakeGemini()
     sent: list[str] = []
     _run(_deps(repo, gemini, sent))
-    assert gemini.calls == 0 and sent == [] and repo.embeddings == {}
+    assert gemini.calls == 0 and repo.embeddings == {}
+    assert len(sent) == 1
+    assert "No new jobs today" in sent[0] and "5 checked" in sent[0]
     assert repo.finished["status"] == "success" and repo.finished["jobs_new"] == 0
 
 
@@ -376,9 +378,23 @@ def test_unscored_matches_from_the_last_week_are_retried_even_without_new_jobs()
     assert repo.finished["jobs_new"] == 0 and repo.finished["jobs_reranked"] == 2
 
 
-def test_nothing_new_and_nothing_unscored_still_skips_to_finalize() -> None:
+def test_nothing_new_and_nothing_unscored_skips_ranking() -> None:
     repo, gemini = FakeRepo(new_ids=[], unscored_ids=[]), FakeGemini()
     sent: list[str] = []
     _run(_deps(repo, gemini, sent))
-    assert gemini.calls == 0 and sent == []
+    assert gemini.calls == 0 and len(sent) == 1 and "No new jobs today" in sent[0]
     assert repo.unscored_calls == [NOW - timedelta(days=7)]
+
+
+def test_quiet_day_still_delivers_older_unsent_strong_matches() -> None:
+    repo, gemini = FakeRepo(new_ids=[]), FakeGemini()
+    repo.matches["j1"] = {
+        "job_id": "j1",
+        "llm_score": 80,
+        "vector_score": 0.8,
+        "reasons": {"summary": "Good", "missing_skills": []},
+    }
+    sent: list[str] = []
+    _run(_deps(repo, gemini, sent))
+    assert len(sent) == 1 and "LLM Engineer" in sent[0]
+    assert repo.notified == ["j1"]

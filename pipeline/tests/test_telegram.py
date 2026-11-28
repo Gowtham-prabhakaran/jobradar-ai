@@ -88,3 +88,14 @@ def test_send_message_error_does_not_leak_token() -> None:
     with pytest.raises(RuntimeError) as info:
         send_message("SECRET-TOKEN", "123", "hi")
     assert "SECRET" not in str(info.value) and "401" in str(info.value)
+
+
+def test_quiet_day_message_says_nothing_new_and_how_many_were_checked() -> None:
+    text = format_digest([], day=date(2026, 11, 29), new_jobs=0, checked=6608)
+    assert "No new jobs today" in text and "6,608 checked" in text
+    assert "No strong matches" not in text
+
+
+def test_new_jobs_but_none_strong_keeps_the_original_message() -> None:
+    text = format_digest([], day=date(2026, 11, 29), new_jobs=12, checked=6608)
+    assert "No strong matches today" in text

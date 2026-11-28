@@ -45,9 +45,22 @@ def _format_item(item: DigestItem) -> str:
     return "\n".join(lines)
 
 
-def format_digest(items: list[DigestItem], *, day: date) -> str:
+def format_digest(
+    items: list[DigestItem],
+    *,
+    day: date,
+    new_jobs: int | None = None,
+    checked: int | None = None,
+) -> str:
+    """HTML digest. With no items it still says something, so a quiet day is distinguishable
+    from a pipeline that didn't run."""
     when = f"{day.day} {day:%b}"
     if not items:
+        if new_jobs == 0:
+            seen = f" ({checked:,} checked)" if checked else ""
+            return (
+                f"🎯 <b>JobRadar</b> · {when}\nNo new jobs today{seen}. I'll check again tomorrow."
+            )
         return f"🎯 <b>JobRadar</b> · {when}\nNo strong matches today. I'll check again tomorrow."
     count = f"{len(items)} match" + ("" if len(items) == 1 else "es")
     blocks = [f"🎯 <b>JobRadar</b> · {when} · {count}"] + [_format_item(i) for i in items]
