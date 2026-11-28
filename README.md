@@ -142,6 +142,21 @@ npm run lint && npm run typecheck
 
 In GitHub Actions these are set as repository secrets; no `.env` file exists there. The daily workflow ([`.github/workflows/daily.yml`](.github/workflows/daily.yml), 08:00 IST plus manual dispatch) reads: `GEMINI_API_KEY`, `GEMINI_FAST_MODEL`, `GEMINI_SMART_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and optionally `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`. If a run fails, it sends a Telegram alert with a link to the run.
 
+## Ranking evaluation
+
+How well does the ranking match what the owner actually wants? On any match page, **Rate this job (0-100)** stores the owner's own score in `eval_labels`. Once 50 or more jobs are rated:
+
+```bash
+cd pipeline
+uv run python scripts/run_eval.py --write-readme   # add --langfuse to also log a Langfuse dataset run
+```
+
+It makes no Gemini calls. It compares three rankings with the owner's ratings: vector similarity only, Gemini's score only, and the final blended score. For each it reports Spearman correlation and precision@10 (the share of the top 10 that the owner rated 70 or more).
+
+<!-- eval:start -->
+_No results yet: fewer than 50 jobs have been rated._
+<!-- eval:end -->
+
 ## Responsible design
 
 - **Only public job-board APIs.** No scraping of LinkedIn or personal contact information.
