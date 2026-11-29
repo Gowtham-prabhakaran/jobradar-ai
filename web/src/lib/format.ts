@@ -18,3 +18,18 @@ const CREDITS: Record<string, string> = { remotive: "Remotive", remoteok: "Remot
 export function sourceCredit(source: string): string | null {
   return source in CREDITS ? `via ${CREDITS[source]}` : null;
 }
+
+const DAY_KEY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
+const SHORT_DAY = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+});
+
+/** "Today", "Yesterday" or "28 Nov", by the owner's calendar day (IST). */
+export function formatMatchedDay(iso: string, now: Date = new Date()): string {
+  const day = DAY_KEY.format(new Date(iso));
+  if (day === DAY_KEY.format(now)) return "Today";
+  if (day === DAY_KEY.format(new Date(now.getTime() - 86_400_000))) return "Yesterday";
+  return SHORT_DAY.format(new Date(iso));
+}

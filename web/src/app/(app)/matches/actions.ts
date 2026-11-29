@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { saveEvalLabel, setMatchStatus } from "@/lib/data/matches";
+import { markMatchesSeen, saveEvalLabel, setMatchStatus } from "@/lib/data/matches";
 import { RateInput } from "@/lib/eval";
 import { MATCH_STATUSES } from "@/lib/matches/filters";
 
@@ -36,5 +36,15 @@ export async function rateMatch(matchId: string, score: number): Promise<UpdateS
     return { ok: false, error: "Couldn't save the rating. Check the connection and try again." };
   }
   revalidatePath(`/matches/${parsed.data.matchId}`);
+  return { ok: true };
+}
+
+export async function markAllSeen(): Promise<UpdateStatusResult> {
+  try {
+    await markMatchesSeen();
+  } catch {
+    return { ok: false, error: "Couldn't update. Check the connection and try again." };
+  }
+  revalidatePath("/matches");
   return { ok: true };
 }

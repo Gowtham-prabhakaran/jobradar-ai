@@ -1,4 +1,4 @@
-// /matches filters live in the URL (?status=&min=&remote=&days=) so they survive refreshes and
+// /matches filters live in the URL (?status=&min=&remote=&days=&region=&new=&sort=) so they survive refreshes and
 // can be bookmarked. Anything invalid falls back to the default.
 
 export const MATCH_STATUSES = ["new", "interested", "applied", "rejected", "not_relevant"] as const;
@@ -10,6 +10,10 @@ const STATUS_FILTERS: readonly StatusFilter[] = ["open", "all", ...MATCH_STATUSE
 
 export const MIN_SCORE_OPTIONS = [0, 60, 75] as const;
 export const DAY_OPTIONS = [7, 30, 90] as const;
+export const REGIONS = ["all", "india", "abroad"] as const;
+export type Region = (typeof REGIONS)[number];
+export const SORTS = ["fit", "recent"] as const;
+export type Sort = (typeof SORTS)[number];
 
 export type MatchFilters = {
   status: StatusFilter;
@@ -17,6 +21,10 @@ export type MatchFilters = {
   remoteOnly: boolean;
   /** null = no date limit */
   days: number | null;
+  region: Region;
+  /** only matches that arrived since the previous visit */
+  newOnly: boolean;
+  sort: Sort;
 };
 
 export const DEFAULT_FILTERS: MatchFilters = {
@@ -24,6 +32,9 @@ export const DEFAULT_FILTERS: MatchFilters = {
   minScore: 0,
   remoteOnly: false,
   days: 30,
+  region: "all",
+  newOnly: false,
+  sort: "fit",
 };
 
 type Params = Record<string, string | string[] | undefined>;
@@ -50,7 +61,14 @@ export function parseFilters(params: Params): MatchFilters {
         : (DAY_OPTIONS as readonly number[]).includes(Number(days))
           ? Number(days)
           : DEFAULT_FILTERS.days,
+    region: oneOf(REGIONS, first(params.region), DEFAULT_FILTERS.region),
+    newOnly: first(params.new) === "1",
+    sort: oneOf(SORTS, first(params.sort), DEFAULT_FILTERS.sort),
   };
+}
+
+function oneOf<T extends string>(allowed: readonly T[], value: string | undefined, fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
 export function filtersToQuery(filters: MatchFilters): string {
@@ -60,6 +78,9 @@ export function filtersToQuery(filters: MatchFilters): string {
   if (filters.remoteOnly) query.set("remote", "1");
   if (filters.days !== DEFAULT_FILTERS.days)
     query.set("days", filters.days === null ? "all" : String(filters.days));
+  if (filters.region !== DEFAULT_FILTERS.region) query.set("region", filters.region);
+  if (filters.newOnly) query.set("new", "1");
+  if (filters.sort !== DEFAULT_FILTERS.sort) query.set("sort", filters.sort);
   return query.toString();
 }
 

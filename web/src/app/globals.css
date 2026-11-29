@@ -29,6 +29,12 @@
   --color-score-strong: var(--score-strong);
   --color-score-possible: var(--score-possible);
   --color-score-weak: var(--score-weak);
+  /* Text-size amber/green that clear 4.5:1 on the card (the tier colours are tuned for glyphs). */
+  --color-score-strong-ink: var(--score-strong-ink);
+  --color-score-possible-ink: var(--score-possible-ink);
+  /* The new-since band: a quieter teal field than the primary button colour in dark mode. */
+  --color-band: var(--band);
+  --color-band-foreground: var(--band-foreground);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -58,6 +64,10 @@
   --score-strong: #1e8a4e;
   --score-possible: #a86d12;
   --score-weak: #8b929c;
+  --score-strong-ink: #18723f;
+  --score-possible-ink: #8a5a0e;
+  --band: #0f6b6b;
+  --band-foreground: #f2fbfa;
   --radius: 0.5rem;
 }
 
@@ -83,6 +93,10 @@
   --score-strong: #43c27a;
   --score-possible: #e2a54a;
   --score-weak: #7f8791;
+  --score-strong-ink: #43c27a;
+  --score-possible-ink: #e2a54a;
+  --band: #164e4b;
+  --band-foreground: #e6f6f4;
 }
 
 @layer base {
@@ -105,4 +119,44 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Radar ping: the one motion on Matches. A teal dot marks a match that is new since the last
+   visit; on first paint a ring sweeps out of it once, like a contact appearing on a scope. */
+@keyframes radar-ping {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+
+@layer components {
+  .radar-dot {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--primary);
+  }
+  .radar-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: inherit;
+    animation: radar-ping 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.2s 1 both;
+  }
+  .radar-dot-on-band {
+    background: var(--band-foreground);
+  }
+}
+
+::selection {
+  background: color-mix(in oklab, var(--primary) 28%, transparent);
 }

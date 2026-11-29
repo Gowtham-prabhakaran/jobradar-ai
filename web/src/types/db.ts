@@ -1,5 +1,6 @@
 // Generated from the Supabase schema (supabase gen types / Supabase MCP), 2026-11-28;
-// updated by hand for migration 0003 (profile.resume_text, is_owner, skill_insights).
+// updated by hand for migrations 0003 (profile.resume_text, is_owner, skill_insights) and 0004
+// (profile.matches_seen_at / matches_seen_cutoff, touch_matches_visit, mark_matches_seen).
 // Regenerate after every migration; keep the `Tables` helper at the bottom.
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
@@ -210,6 +211,8 @@ export type Database = {
           parsed: Json;
           prompt_version: string;
           raw_text_hash: string;
+          matches_seen_at: string | null;
+          matches_seen_cutoff: string | null;
           resume_text: string | null;
           singleton: boolean;
           summary_text: string;
@@ -221,6 +224,8 @@ export type Database = {
           parsed: Json;
           prompt_version: string;
           raw_text_hash: string;
+          matches_seen_at?: string | null;
+          matches_seen_cutoff?: string | null;
           resume_text?: string | null;
           singleton?: boolean;
           summary_text: string;
@@ -232,6 +237,8 @@ export type Database = {
           parsed?: Json;
           prompt_version?: string;
           raw_text_hash?: string;
+          matches_seen_at?: string | null;
+          matches_seen_cutoff?: string | null;
           resume_text?: string | null;
           singleton?: boolean;
           summary_text?: string;
@@ -280,6 +287,8 @@ export type Database = {
     Functions: {
       insert_new_jobs: { Args: { new_jobs: Json }; Returns: string[] };
       is_owner: { Args: Record<string, never>; Returns: boolean };
+      mark_matches_seen: { Args: Record<string, never>; Returns: undefined };
+      touch_matches_visit: { Args: { gap?: string }; Returns: string | null };
       skill_insights: {
         Args: { days?: number; min_score?: number };
         Returns: { kind: string; skill: string; matches: number }[];
