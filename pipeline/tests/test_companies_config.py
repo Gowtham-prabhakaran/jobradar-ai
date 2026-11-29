@@ -61,3 +61,34 @@ def test_default_vector_threshold_is_calibrated() -> None:
     from jobradar.config import Settings
 
     assert Settings.model_fields["vector_min_similarity"].default == 0.68
+
+
+@pytest.mark.parametrize(
+    ("location", "expected"),
+    [
+        ("Singapore", True),
+        ("Kuala Lumpur, Malaysia", True),
+        ("Dubai - United Arab Emirates", True),
+        ("Abu Dhabi, UAE", True),
+        ("Bengaluru, India", True),
+        ("London, United Kingdom", False),
+        ("Sydney, Australia", False),
+    ],
+)
+def test_configured_locations_cover_india_singapore_malaysia_and_uae(
+    location: str, expected: bool
+) -> None:
+    from jobradar.graph.rules import passes_rules
+
+    config = load_companies_config()
+    assert (
+        passes_rules(
+            "Software Engineer",
+            location,
+            False,
+            config.exclude_title_keywords,
+            config.allowed_locations,
+            config.remote_regions,
+        )
+        is expected
+    )

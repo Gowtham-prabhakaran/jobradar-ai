@@ -153,7 +153,7 @@ def set_job_normalized(
     job_id: str, normalized: dict[str, Any], client: Client | None = None
 ) -> None:
     db = client or get_supabase()
-    db.table("jobs").update({"normalized": normalized}).eq("id", job_id).execute()
+    _execute_with_retry(db.table("jobs").update({"normalized": normalized}).eq("id", job_id))
 
 
 def delete_stale_jobs(cutoff: datetime, client: Client | None = None) -> int:
@@ -195,10 +195,12 @@ def vector_candidates(
 ) -> list[tuple[str, float]]:
     """Top-``k`` jobs first seen since ``since``, by cosine similarity to ``embedding``."""
     db = client or get_supabase()
-    response = db.rpc(
-        "match_jobs",
-        {"query_embedding": list(embedding), "since": since.isoformat(), "match_count": k},
-    ).execute()
+    response = _execute_with_retry(
+        db.rpc(
+            "match_jobs",
+            {"query_embedding": list(embedding), "since": since.isoformat(), "match_count": k},
+        )
+    )
     return [(str(r["job_id"]), float(r["similarity"])) for r in _rows(response.data)]
 
 
@@ -303,7 +305,7 @@ def save_match(
         "reasons": reasons,
         "prompt_version": prompt_version,
     }
-    response = db.table("matches").upsert(row, on_conflict="job_id").execute()
+    response = _execute_with_retry(db.table("matches").upsert(row, on_conflict="job_id"))
     return _rows(response.data)[0]
 
 
@@ -316,8 +318,8 @@ def unscored_match_job_ids(since: datetime, client: Client | None = None) -> lis
         .is_("llm_score", "null")
         .gte("created_at", since.isoformat())
         .limit(SELECT_PAGE_SIZE)
-        .execute()
     )
+    response = _execute_with_retry(response)
     return [str(r["job_id"]) for r in _rows(response.data)]
 
 
@@ -336,16 +338,15 @@ def unnotified_matches(
         .gte("llm_score", min_llm_score)
         .order("llm_score", desc=True)
         .limit(limit)
-        .execute()
     )
-    return _rows(response.data)
+    return _rows(_execute_with_retry(response).data)
 
 
 def mark_notified(match_ids: Sequence[str], client: Client | None = None) -> None:
     if not match_ids:
         return
     db = client or get_supabase()
-    db.table("matches").update({"notified": True}).in_("id", list(match_ids)).execute()
+    _execute_with_retry(db.table("matches").update({"notified": True}).in_("id", list(match_ids)))
 
 
 # --- runs --------------------------------------------------------------------------------------
@@ -369,14 +370,19 @@ def finish_run(
     client: Client | None = None,
 ) -> None:
     db = client or get_supabase()
-    db.table("runs").update(
-        {
-            "finished_at": datetime.now(UTC).isoformat(),
-            "status": status,
-            "jobs_fetched": jobs_fetched,
-            "jobs_new": jobs_new,
-            "jobs_reranked": jobs_reranked,
-            "gemini_calls": gemini_calls,
-            "error": error,
-        }
-    ).eq("id", run_id).execute()
+    query = (
+        db.table("runs")
+        .update(
+            {
+                "finished_at": datetime.now(UTC).isoformat(),
+                "status": status,
+                "jobs_fetched": jobs_fetched,
+                "jobs_new": jobs_new,
+                "jobs_reranked": jobs_reranked,
+                "gemini_calls": gemini_calls,
+                "error": error,
+            }
+        )
+        .eq("id", run_id)
+    )
+    _execute_with_retry(query)

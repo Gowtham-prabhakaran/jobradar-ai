@@ -44,6 +44,14 @@ allowed_locations:
   - bangalore
   - hyderabad
   - india
+  # Abroad (owner-approved 2026-11-29). Visa sponsorship is not checked; see CONTEXT.md.
+  - singapore
+  - malaysia
+  - kuala lumpur
+  - dubai
+  - abu dhabi
+  - united arab emirates
+  - uae
 
 # ...or remote jobs that are open to you: location blank / "Remote" / "Anywhere", or naming one of
 # these regions. "Remote - US" or a remote role based in New York does not pass.
