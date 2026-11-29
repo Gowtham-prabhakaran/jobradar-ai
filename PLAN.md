@@ -437,14 +437,14 @@ Each fetcher returns `list[JobIn]` (Pydantic model: source, external_id, company
 ### Tasks
 
 #### Production Config
-- [ ] Add all pipeline secrets to GitHub → Settings → Secrets and variables → Actions
-- [ ] Confirm the repo is public (free Actions minutes) and contains no resume, `.env` or personal data — run `git log --all -- '*.pdf' '.env'` to verify
-- [ ] Set Supabase Auth Site URL and redirect URL to the Vercel production domain
+- [x] Add all pipeline secrets to GitHub → Settings → Secrets and variables → Actions
+- [x] Confirm the repo is public (free Actions minutes) and contains no resume, `.env` or personal data — run `git log --all -- '*.pdf' '.env'` to verify
+- [ ] Set Supabase Auth Site URL to the Vercel production domain and turn off new sign-ups (owner does this in the Supabase dashboard)
 
 #### Deploy
-- [ ] Import the repo into Vercel with root directory `web`; add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only), `GEMINI_API_KEY`, `GEMINI_SMART_MODEL`, `ALLOWED_EMAIL`
-- [ ] Deploy, then verify that magic-link login works on the production URL
-- [ ] Run `daily.yml` via `workflow_dispatch` and verify that the Telegram digest arrives and that `/runs` shows success
+- [x] Import the repo into Vercel with root directory `web`; add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_SMART_MODEL`, `ALLOWED_EMAIL` (DECISION: no `SUPABASE_SERVICE_ROLE_KEY` on Vercel; the web app hasn't used it since phase 5)
+- [x] Deploy, then verify that owner login works on the production URL (email + password since phase 5)
+- [x] Run `daily.yml` via `workflow_dispatch` and verify that the Telegram digest arrives and that `/runs` shows success
 
 #### Post-Deploy
 - [ ] Langfuse dashboard shows traces for the run (latency, tokens per node)

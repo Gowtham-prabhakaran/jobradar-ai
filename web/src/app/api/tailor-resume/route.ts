@@ -11,6 +11,8 @@ import { isOwnerRequest } from "@/lib/auth/owner";
 import { getAiContext } from "@/lib/data/matches";
 
 export const runtime = "nodejs";
+// DECISION: Gemini calls can take up to 60 s (SDK timeout); give the function room on Vercel.
+export const maxDuration = 75;
 
 /** Suggestions to tailor the resume to one match. Only rephrases what's already there. */
 export async function POST(request: Request) {

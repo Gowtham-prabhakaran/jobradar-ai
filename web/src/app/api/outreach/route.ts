@@ -6,6 +6,8 @@ import { isOwnerRequest } from "@/lib/auth/owner";
 import { getAiContext, saveOutreachDraft } from "@/lib/data/matches";
 
 export const runtime = "nodejs";
+// DECISION: Gemini calls can take up to 60 s (SDK timeout); give the function room on Vercel.
+export const maxDuration = 75;
 
 /** Draft a referral request for a match. Draft only: the app never sends messages. */
 export async function POST(request: Request) {
