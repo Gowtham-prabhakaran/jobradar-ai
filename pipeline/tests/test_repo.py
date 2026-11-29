@@ -148,3 +148,42 @@ def test_upsert_jobs_with_no_jobs_makes_no_calls() -> None:
     fake = FakeRpcClient(responses=[])
     assert repo.upsert_jobs([], client=cast(Client, fake)) == []
     assert fake.calls == []
+
+
+class FakeFlakyTable:
+    """Any chain of table().update/upsert/eq/in_() calls; the first N executes disconnect."""
+
+    def __init__(self, fail_first: int, data: Any = None) -> None:
+        self.fail_first = fail_first
+        self.executes = 0
+        self.data = data if data is not None else [{"id": "m1"}]
+
+    def __getattr__(self, _name: str) -> Any:
+        return lambda *_a, **_k: self
+
+    def execute(self) -> _Result:
+        self.executes += 1
+        if self.fail_first > 0:
+            self.fail_first -= 1
+            raise httpx.RemoteProtocolError("Server disconnected")
+        return _Result(self.data)
+
+
+def test_writes_during_slow_gemini_steps_retry_a_dropped_connection(monkeypatch: Any) -> None:
+    # The Supabase connection can go idle (and be closed) while the pipeline waits between
+    # Gemini calls; the next write must reconnect instead of failing the run.
+    monkeypatch.setattr(repo, "_wait_transient", wait_none())
+
+    normalized = FakeFlakyTable(fail_first=1)
+    repo.set_job_normalized("job-1", {"skills": []}, client=cast(Client, normalized))
+    assert normalized.executes == 2
+
+    match = FakeFlakyTable(fail_first=2)
+    row = repo.save_match(
+        job_id="job-1", run_id="run-1", vector_score=0.8, client=cast(Client, match)
+    )
+    assert row == {"id": "m1"} and match.executes == 3
+
+    run = FakeFlakyTable(fail_first=1)
+    repo.finish_run("run-1", status="success", client=cast(Client, run))
+    assert run.executes == 2
