@@ -417,7 +417,7 @@ Each fetcher returns `list[JobIn]` (Pydantic model: source, external_id, company
 - [ ] Push eval scores to Langfuse as dataset run scores; record the results table in the README
 
 #### CI
-- [ ] `.github/workflows/ci.yml` on PR: `ruff check`, `mypy`, `pytest` (pipeline); `npm run lint`, `tsc --noEmit`, `npm run build` (web)
+- [x] `.github/workflows/ci.yml` on PR: `ruff check`, `mypy`, `pytest` (pipeline); `npm run lint`, `tsc --noEmit`, `npm run build` (web)
 
 #### Manual QA Checklist
 - [x] Dashboard works at 375px in Chrome and Safari (iPhone/Android) (checked at 375 px in Chromium in phase 4; Safari on a real iPhone still to do by the owner)
