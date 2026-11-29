@@ -20,9 +20,17 @@ _PHONE = re.compile(
 )
 _ADDRESS_LINE = [
     # "Flat 4B", "Plot 12", "Door No. 5", "Sector 21", "Floor 3"
-    re.compile(r"\b(?:flat|plot|door|house|apt|apartment|block|sector|floor)\b\.?\s*(?:no\.?)?\s*[#:]?\s*\d", re.I),
+    re.compile(
+        r"\b(?:flat|plot|door|house|apt|apartment|block|sector|floor)\b"
+        r"\.?\s*(?:no\.?)?\s*[#:]?\s*\d",
+        re.I,
+    ),
     # "12 Lake View Road", "4th Cross Street", "22 Anna Nagar"
-    re.compile(r"\d+\w*,?\s+(?:[A-Za-z]+\s+){0,4}(?:road|rd|street|st|lane|nagar|colony|layout|avenue|cross)\b", re.I),
+    re.compile(
+        r"\d+\w*,?\s+(?:[A-Za-z]+\s+){0,4}"
+        r"(?:road|rd|street|st|lane|nagar|colony|layout|avenue|cross)\b",
+        re.I,
+    ),
     # "Chennai 600040", "Bengaluru - 560001" at the end of a line (Indian PIN code)
     re.compile(r"[A-Za-z]+\s*[-,]?\s*[1-9]\d{5}\s*$"),
 ]  # fmt: skip
