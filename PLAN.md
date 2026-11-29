@@ -396,34 +396,34 @@ Each fetcher returns `list[JobIn]` (Pydantic model: source, external_id, company
 ### Tasks
 
 #### Unit Tests (pytest)
-- [ ] PII stripper removes emails, phone numbers (Indian +91 and 10-digit formats) and addresses
-- [ ] `dedupe_hash` is stable and case-insensitive
-- [ ] Each source parser maps a saved JSON fixture (`tests/fixtures/*.json`) to correct `JobIn` objects
-- [ ] Rule filter keeps and drops expected titles
-- [ ] Final score formula
+- [x] PII stripper removes emails, phone numbers (Indian +91 and 10-digit formats) and addresses
+- [x] `dedupe_hash` is stable and case-insensitive
+- [x] Each source parser maps a saved JSON fixture (`tests/fixtures/*.json`) to correct `JobIn` objects
+- [x] Rule filter keeps and drops expected titles
+- [x] Final score formula
 
 #### Integration Tests
-- [ ] Source fetchers with `respx` mocks, including 429 → retry → success
-- [ ] Gemini client with a mocked response: valid JSON parses to schema; quota error path yields `llm_score = None` without raising
-- [ ] LangGraph run with all external calls mocked: produces matches and a Telegram payload (`--dry-run`)
+- [x] Source fetchers with `respx` mocks, including 429 → retry → success
+- [x] Gemini client with a mocked response: valid JSON parses to schema; quota error path yields `llm_score = None` without raising
+- [x] LangGraph run with all external calls mocked: produces matches and a Telegram payload (`--dry-run`)
 
 #### Web Tests
-- [ ] Zod schema for the outreach request
-- [ ] Playwright smoke test: login page renders; unauthenticated `/matches` redirects to `/login`
+- [x] Zod schema for the outreach request
+- [x] Playwright smoke test: login page renders; unauthenticated `/matches` redirects to `/login`
 
 #### Ranking Evaluation
-- [ ] Add a "Rate this job (0–100)" input on `/matches/[id]` that writes to `eval_labels`
-- [ ] After labelling ≥ 50 jobs, `scripts/run_eval.py` computes Spearman correlation (llm_score vs human_score), precision@10 (human_score ≥ 70) and vector-only vs LLM-reranked comparison
+- [x] Add a "Rate this job (0–100)" input on `/matches/[id]` that writes to `eval_labels`
+- [ ] (script built and tested; waiting for 50 labels) After labelling ≥ 50 jobs, `scripts/run_eval.py` computes Spearman correlation (llm_score vs human_score), precision@10 (human_score ≥ 70) and vector-only vs LLM-reranked comparison
 - [ ] Push eval scores to Langfuse as dataset run scores; record the results table in the README
 
 #### CI
-- [ ] `.github/workflows/ci.yml` on PR: `ruff check`, `mypy`, `pytest` (pipeline); `npm run lint`, `tsc --noEmit`, `npm run build` (web)
+- [x] `.github/workflows/ci.yml` on PR: `ruff check`, `mypy`, `pytest` (pipeline); `npm run lint`, `tsc --noEmit`, `npm run build` (web)
 
 #### Manual QA Checklist
-- [ ] Dashboard works at 375px in Chrome and Safari (iPhone/Android)
-- [ ] Telegram message renders correctly and links open
+- [x] Dashboard works at 375px in Chrome and Safari (iPhone/Android) (checked at 375 px in Chromium in phase 4; Safari on a real iPhone still to do by the owner)
+- [x] Telegram message renders correctly and links open
 - [ ] No console errors in the production build
-- [ ] A full pipeline run uses ≤ 61 Gemini calls (1 parse + 40 normalise + 20 rerank)
+- [ ] A full pipeline run uses ≤ 61 Gemini calls (1 parse + 40 normalise + 20 rerank) (DECISION: now ≤ 81 with MAX_NORMALIZE=40 and MAX_RERANK=40 on Flash-Lite, 500 RPD; see CONTEXT.md)
 
 **✅ Deliverable:** CI is green; eval metrics are published in the README.
 

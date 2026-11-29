@@ -193,6 +193,42 @@ export async function listRuns(limit = 30): Promise<RunRow[]> {
   return data;
 }
 
+export type EvalLabel = { humanScore: number | null; rated: number };
+
+/** The owner's rating for this match's job, plus how many jobs are rated so far. */
+export async function getEvalLabel(matchId: string): Promise<EvalLabel> {
+  const supabase = await createClient();
+  const [{ data: match }, { count }] = await Promise.all([
+    supabase.from("matches").select("job_id").eq("id", matchId).maybeSingle(),
+    supabase.from("eval_labels").select("job_id", { count: "exact", head: true }),
+  ]);
+  let humanScore: number | null = null;
+  if (match) {
+    const { data } = await supabase
+      .from("eval_labels")
+      .select("human_score")
+      .eq("job_id", match.job_id)
+      .maybeSingle();
+    humanScore = data?.human_score ?? null;
+  }
+  return { humanScore, rated: count ?? 0 };
+}
+
+/** Save (or replace) the owner's 0–100 rating for the job behind a match. */
+export async function saveEvalLabel(matchId: string, humanScore: number): Promise<void> {
+  const supabase = await createClient();
+  const { data: match, error: findError } = await supabase
+    .from("matches")
+    .select("job_id")
+    .eq("id", matchId)
+    .maybeSingle();
+  if (findError || !match) throw new Error("Could not find that match.");
+  const { error } = await supabase
+    .from("eval_labels")
+    .upsert({ job_id: match.job_id, human_score: humanScore }, { onConflict: "job_id" });
+  if (error) throw new Error(`Could not save the rating: ${error.message}`);
+}
+
 export async function setMatchStatus(id: string, status: MatchStatus): Promise<void> {
   const { error } = await (await createClient()).from("matches").update({ status }).eq("id", id);
   if (error) throw new Error(`Could not update match: ${error.message}`);

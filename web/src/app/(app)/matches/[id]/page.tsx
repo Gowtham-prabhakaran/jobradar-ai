@@ -6,11 +6,12 @@ import { notFound } from "next/navigation";
 import { ScoreBadge } from "@/components/features/ScoreBadge";
 import { SkillChips } from "@/components/features/SkillChips";
 import { buttonVariants } from "@/components/ui/button";
-import { getMatch } from "@/lib/data/matches";
+import { getEvalLabel, getMatch } from "@/lib/data/matches";
 import { formatAgo, sourceCredit } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { OutreachDialog } from "./OutreachDialog";
+import { RateJob } from "./RateJob";
 import { StatusActions } from "./StatusActions";
 import { TailorPanel } from "./TailorPanel";
 
@@ -38,6 +39,7 @@ const VERDICT: Record<string, string> = {
 export default async function MatchPage({ params }: Props) {
   const match = await load((await params).id);
   if (!match) notFound();
+  const label = await getEvalLabel(match.id);
   const { job, reasons } = match;
   const posted = formatAgo(job.postedAt);
   const credit = sourceCredit(job.source);
@@ -143,6 +145,9 @@ export default async function MatchPage({ params }: Props) {
         </h2>
         <div className="sm:mt-3">
           <StatusActions id={match.id} status={match.status} />
+        </div>
+        <div className="mt-6">
+          <RateJob matchId={match.id} humanScore={label.humanScore} rated={label.rated} />
         </div>
       </section>
 

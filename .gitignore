@@ -3,7 +3,7 @@
 !.env.example
 
 # Personal data — the resume never leaves the owner's machine
-resume/
+/resume/
 *.pdf
 
 # Python
