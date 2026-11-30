@@ -234,6 +234,7 @@ def upsert_profile(
         "prompt_version": prompt_version,
         "resume_text": resume_text,
         "updated_at": datetime.now(UTC).isoformat(),
+        "embedded_at": datetime.now(UTC).isoformat(),
     }
     response = db.table("profile").upsert(row, on_conflict="singleton").execute()
     return _rows(response.data)[0]
@@ -243,6 +244,45 @@ def set_profile_resume_text(resume_text: str, client: Client | None = None) -> N
     """Backfill the stripped resume text without re-parsing (no Gemini call)."""
     db = client or get_supabase()
     db.table("profile").update({"resume_text": resume_text}).eq("singleton", True).execute()
+
+
+def set_profile_embedding(
+    summary_text: str, embedding: Sequence[float], client: Client | None = None
+) -> None:
+    """Store a re-built summary and embedding (after the owner edited the profile)."""
+    db = client or get_supabase()
+    _execute_with_retry(
+        db.table("profile")
+        .update(
+            {
+                "summary_text": summary_text,
+                "embedding": list(embedding),
+                "embedded_at": datetime.now(UTC).isoformat(),
+            }
+        )
+        .eq("singleton", True)
+    )
+
+
+# --- search settings ---------------------------------------------------------------------------
+
+
+def get_search_settings(client: Client | None = None) -> dict[str, Any] | None:
+    db = client or get_supabase()
+    rows = _rows(_execute_with_retry(db.table("search_settings").select("*").limit(1)).data)
+    return rows[0] if rows else None
+
+
+def save_search_settings(
+    values: dict[str, list[str]], *, overwrite: bool, client: Client | None = None
+) -> bool:
+    """Seed (or, with ``overwrite``, replace) the settings row. Returns True when written."""
+    db = client or get_supabase()
+    if not overwrite and get_search_settings(db) is not None:
+        return False
+    row = {"singleton": True, **values, "updated_at": datetime.now(UTC).isoformat()}
+    _execute_with_retry(db.table("search_settings").upsert(row, on_conflict="singleton"))
+    return True
 
 
 # --- companies ---------------------------------------------------------------------------------
@@ -260,12 +300,20 @@ def get_active_companies(client: Client | None = None) -> list[Company]:
     return [Company.model_validate(r) for r in _rows(response.data)]
 
 
-def upsert_companies(companies: Sequence[Company], client: Client | None = None) -> int:
+def upsert_companies(
+    companies: Sequence[Company], client: Client | None = None, *, add_only: bool = False
+) -> int:
+    """Write boards from companies.yaml. ``add_only`` inserts missing boards and leaves existing
+    rows (and any on/off choice made in the dashboard) untouched."""
     db = client or get_supabase()
     if not companies:
         return 0
     rows = [c.model_dump() for c in companies]
-    response = db.table("companies").upsert(rows, on_conflict="source,board_token").execute()
+    response = (
+        db.table("companies")
+        .upsert(rows, on_conflict="source,board_token", ignore_duplicates=add_only)
+        .execute()
+    )
     return len(_rows(response.data))
 
 

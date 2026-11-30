@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Self
+from typing import Any, Self
 
 import yaml
 from pydantic import BaseModel, Field, model_validator
@@ -45,17 +46,47 @@ class CompanyEntry(BaseModel):
         return Company(name=self.name, source=self.source, board_token=token, active=self.active)
 
 
-class CompaniesConfig(BaseModel):
-    search_queries: list[str]
-    locations: list[str]
+SEARCH_FIELDS = (
+    "search_queries",
+    "locations",
+    "exclude_title_keywords",
+    "allowed_locations",
+    "remote_regions",
+    "aggregator_company_watchlist",
+)
+
+
+class SearchSettings(BaseModel):
+    """What the pipeline searches for and keeps. Edited in the dashboard (search_settings table);
+    companies.yaml only seeds it."""
+
+    search_queries: list[str] = Field(default_factory=list)
+    locations: list[str] = Field(default_factory=list)
     exclude_title_keywords: list[str] = Field(default_factory=list)
     allowed_locations: list[str] = Field(default_factory=list)
     remote_regions: list[str] = Field(default_factory=list)
     aggregator_company_watchlist: list[str] = Field(default_factory=list)
+
+
+class CompaniesConfig(SearchSettings):
+    search_queries: list[str]
+    locations: list[str]
     companies: list[CompanyEntry]
 
     def to_companies(self) -> list[Company]:
         return [entry.to_company() for entry in self.companies]
+
+    def search_settings(self) -> SearchSettings:
+        return SearchSettings.model_validate(self.model_dump(include=set(SEARCH_FIELDS)))
+
+
+def resolve_search_settings(
+    file_config: CompaniesConfig, row: Mapping[str, Any] | None
+) -> SearchSettings:
+    """The dashboard's saved settings when they exist, otherwise companies.yaml."""
+    if not row:
+        return file_config.search_settings()
+    return SearchSettings.model_validate({f: list(row.get(f) or []) for f in SEARCH_FIELDS})
 
 
 def load_companies_config(path: Path = COMPANIES_FILE) -> CompaniesConfig:

@@ -18,7 +18,11 @@ from functools import partial
 
 import httpx
 
-from jobradar.companies_config import load_companies_config
+from jobradar.companies_config import (
+    SearchSettings,
+    load_companies_config,
+    resolve_search_settings,
+)
 from jobradar.config import Settings, get_settings
 from jobradar.db import repo
 from jobradar.embed.embedder import embed
@@ -26,7 +30,9 @@ from jobradar.graph.build import build_graph
 from jobradar.graph.nodes import Deps, source_settings
 from jobradar.graph.state import PipelineState
 from jobradar.llm.gemini_client import GeminiClient
+from jobradar.llm.schemas import ResumeProfile
 from jobradar.notify.telegram import send_message
+from jobradar.resume.profile import apply_overrides, needs_reembed, summary_text
 from jobradar.sources.http import safe_error
 from jobradar.sources.registry import fetch_all
 from jobradar.tracing import flush_tracing, init_tracing
@@ -72,9 +78,29 @@ def describe_error(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {exc}"[:500]
 
 
+def search_settings() -> SearchSettings:
+    """Settings saved in the dashboard, falling back to companies.yaml before the first save."""
+    return resolve_search_settings(load_companies_config(), repo.get_search_settings())
+
+
+def refresh_edited_profile(*, dry_run: bool) -> bool:
+    """Re-embed the profile when the owner edited it in the dashboard since the last embedding."""
+    row = repo.get_profile()
+    if not row or not needs_reembed(row):
+        return False
+    profile = apply_overrides(ResumeProfile.model_validate(row["parsed"]), row.get("overrides"))
+    if dry_run:
+        logger.info("Profile was edited in the dashboard; a real run will re-embed it")
+        return False
+    summary = summary_text(profile)
+    repo.set_profile_embedding(summary, embed([summary])[0])
+    logger.info("Profile edited in the dashboard: summary and embedding rebuilt")
+    return True
+
+
 def run_fetch_only() -> int:
     settings = get_settings()
-    companies_file = load_companies_config()
+    companies_file = search_settings()
     companies = repo.get_active_companies()
     if not companies:
         logger.warning("No active companies in the DB; run scripts/seed_companies.py first")
@@ -109,9 +135,10 @@ def run_pipeline(*, dry_run: bool, backfill_days: int | None = None) -> int:
     settings = get_settings()
     init_tracing(settings)
     gemini = GeminiClient(settings, max_calls=settings.max_normalize + settings.max_rerank)
+    refresh_edited_profile(dry_run=dry_run)
     deps = Deps(
         settings=settings,
-        companies=load_companies_config(),
+        companies=search_settings(),
         repo=repo,
         gemini=gemini,
         embed=embed,

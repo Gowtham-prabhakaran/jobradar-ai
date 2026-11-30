@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/matches", label: "Matches" },
   { href: "/insights", label: "Insights" },
   { href: "/runs", label: "Runs" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export function AppNav() {

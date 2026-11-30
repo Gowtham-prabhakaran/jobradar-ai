@@ -62,7 +62,8 @@ def main() -> int:
     settings = get_settings()
     init_tracing(settings)
     gemini = GeminiClient(settings, max_calls=4)  # 1 parse, with room for retries
-    record = build_profile(text, gemini=gemini, embed=embed)
+    overrides = (existing or {}).get("overrides") or {}
+    record = build_profile(text, gemini=gemini, embed=embed, overrides=overrides)
     repo.upsert_profile(
         raw_text_hash=record.raw_text_hash,
         parsed=record.parsed.model_dump(),
