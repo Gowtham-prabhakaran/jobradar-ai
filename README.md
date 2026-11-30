@@ -97,7 +97,7 @@ cd pipeline
 uv sync
 uv run python -c "import jobradar"     # sanity check
 uv run python -m jobradar.main --help
-uv run python scripts/seed_companies.py   # load companies.yaml into Supabase (re-run after edits)
+uv run python scripts/seed_companies.py   # first-time seed of boards + search settings; then edit them in the dashboard's Settings page
 # Put your resume in /resume (git-ignored). --preview prints exactly what Gemini will see.
 uv run python scripts/upload_resume.py ../resume/<file>.pdf --preview
 uv run python scripts/upload_resume.py ../resume/<file>.pdf

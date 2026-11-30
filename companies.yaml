@@ -1,5 +1,9 @@
 # Tracked companies and search settings for JobRadar AI.
-# After editing, run (from /pipeline):  uv run python scripts/seed_companies.py
+# This file SEEDS the database. After the first seed, edit search settings and Greenhouse /
+# Lever / Ashby boards in the dashboard (Settings page); the pipeline reads them from Supabase.
+# Seed once (from /pipeline):  uv run python scripts/seed_companies.py
+# Make the DB match this file exactly (overwrites dashboard edits):
+#   uv run python scripts/seed_companies.py --sync --overwrite-settings
 #
 # Company sources:
 #   greenhouse / lever / ashby  board_token = slug in the public board URL

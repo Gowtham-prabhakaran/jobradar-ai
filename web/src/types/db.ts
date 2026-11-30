@@ -1,6 +1,7 @@
 // Generated from the Supabase schema (supabase gen types / Supabase MCP), 2026-11-28;
 // updated by hand for migrations 0003 (profile.resume_text, is_owner, skill_insights) and 0004
-// (profile.matches_seen_at / matches_seen_cutoff, touch_matches_visit, mark_matches_seen).
+// (profile.matches_seen_at / matches_seen_cutoff, touch_matches_visit, mark_matches_seen) and
+// 0005 (search_settings; profile.overrides / overrides_updated_at / embedded_at).
 // Regenerate after every migration; keep the `Tables` helper at the bottom.
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
@@ -211,8 +212,11 @@ export type Database = {
           parsed: Json;
           prompt_version: string;
           raw_text_hash: string;
+          embedded_at: string | null;
           matches_seen_at: string | null;
           matches_seen_cutoff: string | null;
+          overrides: Json;
+          overrides_updated_at: string | null;
           resume_text: string | null;
           singleton: boolean;
           summary_text: string;
@@ -224,8 +228,11 @@ export type Database = {
           parsed: Json;
           prompt_version: string;
           raw_text_hash: string;
+          embedded_at?: string | null;
           matches_seen_at?: string | null;
           matches_seen_cutoff?: string | null;
+          overrides?: Json;
+          overrides_updated_at?: string | null;
           resume_text?: string | null;
           singleton?: boolean;
           summary_text: string;
@@ -237,11 +244,50 @@ export type Database = {
           parsed?: Json;
           prompt_version?: string;
           raw_text_hash?: string;
+          embedded_at?: string | null;
           matches_seen_at?: string | null;
           matches_seen_cutoff?: string | null;
+          overrides?: Json;
+          overrides_updated_at?: string | null;
           resume_text?: string | null;
           singleton?: boolean;
           summary_text?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      search_settings: {
+        Row: {
+          aggregator_company_watchlist: string[];
+          allowed_locations: string[];
+          exclude_title_keywords: string[];
+          id: string;
+          locations: string[];
+          remote_regions: string[];
+          search_queries: string[];
+          singleton: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          aggregator_company_watchlist?: string[];
+          allowed_locations?: string[];
+          exclude_title_keywords?: string[];
+          id?: string;
+          locations?: string[];
+          remote_regions?: string[];
+          search_queries?: string[];
+          singleton?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          aggregator_company_watchlist?: string[];
+          allowed_locations?: string[];
+          exclude_title_keywords?: string[];
+          id?: string;
+          locations?: string[];
+          remote_regions?: string[];
+          search_queries?: string[];
+          singleton?: boolean;
           updated_at?: string;
         };
         Relationships: [];

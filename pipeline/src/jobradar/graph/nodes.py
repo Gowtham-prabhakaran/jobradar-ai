@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-from jobradar.companies_config import CompaniesConfig
+from jobradar.companies_config import SearchSettings
 from jobradar.config import Settings
 from jobradar.db.repo import RunStatus
 from jobradar.graph.rules import passes_rules
@@ -21,8 +21,9 @@ from jobradar.llm.gemini_client import (
     GeminiQuotaExhaustedError,
 )
 from jobradar.llm.prompts import load_prompt
-from jobradar.llm.schemas import FitAssessment, JobRequirements
+from jobradar.llm.schemas import FitAssessment, JobRequirements, ResumeProfile
 from jobradar.notify.telegram import DigestItem, format_digest
+from jobradar.resume.profile import apply_overrides
 from jobradar.scoring import final_score, parse_vector
 from jobradar.sources import workday
 from jobradar.sources.models import Company, JobIn
@@ -93,7 +94,7 @@ class LLM(Protocol):
 @dataclass
 class Deps:
     settings: Settings
-    companies: CompaniesConfig
+    companies: SearchSettings
     repo: Repo
     gemini: LLM
     embed: Callable[[Sequence[str]], list[list[float]]]
@@ -102,7 +103,7 @@ class Deps:
     now: Callable[[], datetime]
 
 
-def source_settings(settings: Settings, companies: CompaniesConfig, repo: Repo) -> SourceSettings:
+def source_settings(settings: Settings, companies: SearchSettings, repo: Repo) -> SourceSettings:
     return SourceSettings(
         search_queries=companies.search_queries,
         locations=companies.locations,
@@ -265,6 +266,17 @@ def normalize(state: PipelineState, deps: Deps) -> PipelineState:
     return {"normalized": normalized}
 
 
+def effective_profile(row: dict[str, Any] | None) -> dict[str, Any]:
+    """The parsed resume with the owner's dashboard corrections applied (for the rerank prompt)."""
+    if not row or not row.get("parsed"):
+        return {}
+    try:
+        parsed = ResumeProfile.model_validate(row["parsed"])
+    except ValueError:
+        return dict(row["parsed"])
+    return apply_overrides(parsed, row.get("overrides")).model_dump()
+
+
 @traced("rerank")
 def rerank(state: PipelineState, deps: Deps) -> PipelineState:
     scores = state.get("vector_scores", {})
@@ -272,8 +284,7 @@ def rerank(state: PipelineState, deps: Deps) -> PipelineState:
     top = _by_score(scores)[: deps.settings.max_rerank]
     if not top:
         return {"assessments": [], "reranked": 0}
-    profile = deps.repo.get_profile() or {}
-    profile_json = json.dumps(profile.get("parsed") or {}, ensure_ascii=False)
+    profile_json = json.dumps(effective_profile(deps.repo.get_profile()), ensure_ascii=False)
     prompt = load_prompt("rerank")
     jobs = {str(r["id"]): r for r in deps.repo.get_jobs(top, "id, title, company_name")}
     quota_left = True
