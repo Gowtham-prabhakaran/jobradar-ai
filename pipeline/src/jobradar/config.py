@@ -62,6 +62,8 @@ class Settings(BaseSettings):
 
     # --- Jooble ---
     jooble_api_key: SecretStr | None = None
+    # jooble.org (default) or in.jooble.org; a key only works on the site that issued it.
+    jooble_host: str = "jooble.org"
 
     # --- Langfuse ---
     langfuse_public_key: str | None = None

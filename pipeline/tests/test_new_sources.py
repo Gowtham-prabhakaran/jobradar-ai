@@ -12,7 +12,7 @@ import respx
 
 from jobradar.sources import adzuna, jooble, remoteok, remotive, workday
 from jobradar.sources.http import make_client
-from jobradar.sources.models import Company
+from jobradar.sources.models import Company, JobIn
 
 Load = Callable[[str], Any]
 NOW = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
@@ -118,10 +118,10 @@ def test_jooble_fetch_posts_each_query_location_pair(load_fixture: Load) -> None
         )
     bodies = [json.loads(c.request.content) for c in route.calls]
     assert bodies == [
-        {"keywords": "AI engineer", "location": "Chennai"},
-        {"keywords": "LLM engineer", "location": "Chennai"},
+        {"keywords": "AI engineer", "location": "Chennai, India"},
+        {"keywords": "LLM engineer", "location": "Chennai, India"},
     ]
-    assert len(jobs) == 6
+    assert len(jobs) == 6  # every fixture job is in India
 
 
 def test_jooble_disabled_without_key(caplog: pytest.LogCaptureFixture) -> None:
@@ -322,3 +322,67 @@ def test_workday_fetch_stops_at_three_pages(load_fixture: Load) -> None:
             client, ACCENTURE, queries=["AI"], exclude_title_keywords=[], sleep=lambda _: None
         )
     assert route.call_count == workday.MAX_PAGES == 3
+
+
+@pytest.mark.parametrize(
+    ("location", "expected"),
+    [
+        ("Chennai", "Chennai, India"),
+        ("Bengaluru, Karnataka", "Bengaluru, Karnataka, India"),
+        ("India", "India"),
+        ("Remote", None),
+        ("  anywhere ", None),
+        ("Singapore", None),
+        ("Dubai", None),
+    ],
+)
+def test_jooble_searches_only_indian_places(location: str, expected: str | None) -> None:
+    assert jooble.india_search_location(location) == expected
+
+
+def _job(location: str, remote: bool = False, description: str = "") -> JobIn:
+    return JobIn(
+        source="jooble",
+        external_id=location or "x",
+        company_name="Acme",
+        title="GenAI Engineer",
+        location=location,
+        remote=remote,
+        url="https://jooble.org/desc/1",
+        description_text=description,
+    )
+
+
+def test_jooble_keeps_only_jobs_in_india() -> None:
+    assert jooble.in_india(_job("Hyderabad, Telangana"))
+    assert jooble.in_india(_job("India"))
+    assert jooble.in_india(_job("Remote", remote=True, description="Remote within India only."))
+    assert not jooble.in_india(_job("Remote", remote=True, description="US or Canada - Remote"))
+    assert not jooble.in_india(_job("Austin, TX"))
+    assert not jooble.in_india(_job("Indiana, US"))  # whole words: Indiana is not India
+
+
+@respx.mock
+def test_jooble_uses_the_configured_host_skips_remote_and_drops_foreign_results() -> None:
+    payload = {
+        "jobs": [
+            {"id": 1, "title": "GenAI Dev", "company": "A", "location": "Chennai, Tamil Nadu",
+             "link": "https://in.jooble.org/desc/1", "snippet": "", "updated": None},
+            {"id": 2, "title": "GenAI Dev", "company": "B", "location": "New York, NY",
+             "link": "https://in.jooble.org/desc/2", "snippet": "", "updated": None},
+        ]
+    }  # fmt: skip
+    route = respx.post("https://in.jooble.org/api/KEY").mock(
+        return_value=httpx.Response(200, json=payload)
+    )
+    with make_client() as client:
+        jobs = jooble.fetch(
+            client,
+            api_key="KEY",
+            queries=["GenAI developer"],
+            locations=["Chennai", "Remote", "chennai", "Singapore"],
+            host="in.jooble.org",
+        )
+    bodies = [json.loads(c.request.content) for c in route.calls]
+    assert bodies == [{"keywords": "GenAI developer", "location": "Chennai, India"}]
+    assert [j.company_name for j in jobs] == ["A"]
