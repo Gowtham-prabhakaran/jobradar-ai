@@ -35,6 +35,7 @@ class SourceSettings(BaseModel):
     adzuna_app_key: str | None = None
     adzuna_country: str = "in"
     jooble_api_key: str | None = None
+    jooble_host: str = jooble.DEFAULT_HOST
     # workday.posting_key() of stored jobs; their slow, paced detail requests are skipped.
     known_workday_keys: frozenset[str] = frozenset()
 
@@ -113,6 +114,7 @@ def fetch_all(companies: Sequence[Company], settings: SourceSettings) -> list[Jo
                 api_key=settings.jooble_api_key,
                 queries=settings.search_queries,
                 locations=settings.locations,
+                host=settings.jooble_host,
             ),
         )
         jobs += _fetch_aggregator("Remotive", lambda: remotive.fetch(client))

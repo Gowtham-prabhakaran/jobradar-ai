@@ -117,6 +117,7 @@ def source_settings(settings: Settings, companies: SearchSettings, repo: Repo) -
         jooble_api_key=(
             settings.jooble_api_key.get_secret_value() if settings.jooble_api_key else None
         ),
+        jooble_host=settings.jooble_host,
         known_workday_keys=frozenset(
             workday.posting_key(title, path) for path, title in repo.known_postings("workday")
         ),

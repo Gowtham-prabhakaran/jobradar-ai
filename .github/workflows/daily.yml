@@ -41,6 +41,8 @@ jobs:
       GEMINI_SMART_CALL_DELAY_SEC: ${{ vars.GEMINI_SMART_CALL_DELAY_SEC || '5' }}
       VECTOR_MIN_SIMILARITY: ${{ vars.VECTOR_MIN_SIMILARITY || '0.68' }}
       ADZUNA_COUNTRY: ${{ vars.ADZUNA_COUNTRY || 'in' }}
+      # jooble.org works with a key issued there; in.jooble.org needs an India-site key.
+      JOOBLE_HOST: ${{ vars.JOOBLE_HOST || 'jooble.org' }}
       HF_HUB_DISABLE_TELEMETRY: "1"
     steps:
       - uses: actions/checkout@v4
