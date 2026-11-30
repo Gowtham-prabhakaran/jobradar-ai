@@ -39,7 +39,7 @@ const STATUS_STYLE: Record<string, string> = {
 export default async function RunsPage() {
   const runs = await listRuns(30);
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <div className="mb-5 flex items-baseline justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Runs</h1>
         <p className="text-sm text-muted-foreground">Last {runs.length}, times in IST</p>
@@ -96,6 +96,6 @@ export default async function RunsPage() {
           </Table>
         </div>
       )}
-    </>
+    </div>
   );
 }

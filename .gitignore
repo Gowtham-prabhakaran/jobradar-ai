@@ -33,3 +33,8 @@ skills-lock.json
 .vercel/
 .DS_Store
 Thumbs.db
+
+# Impeccable design tool: scratch mocks and review captures (surface briefs and design.json are kept)
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/build/

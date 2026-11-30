@@ -1,0 +1,790 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T15:45:58.098Z",
+  "title": "Design System: JobRadar",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "canonical": "oklch(97.6% 0.003 264.5)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#414243",
+          "#606163",
+          "#818284",
+          "#a4a5a7",
+          "#c8c9cb",
+          "#edeef0"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(21.2% 0.009 255.6)",
+        "tonalRamp": [
+          "#090b0f",
+          "#22252a",
+          "#3f4247",
+          "#5e6266",
+          "#7f8388",
+          "#a1a5ab",
+          "#c5c9cf",
+          "#eaeff5"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Sheet",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "radar-teal": {
+        "role": "primary",
+        "displayName": "Radar Teal",
+        "canonical": "oklch(48.0% 0.078 194.9)",
+        "tonalRamp": [
+          "#001315",
+          "#003031",
+          "#004e4f",
+          "#166f6f",
+          "#419191",
+          "#66b5b4",
+          "#8adad9",
+          "#d1f8f7"
+        ]
+      },
+      "teal-mist": {
+        "role": "primary",
+        "displayName": "Teal Mist",
+        "canonical": "oklch(98.1% 0.010 189.1)",
+        "tonalRamp": [
+          "#070c0c",
+          "#202726",
+          "#3c4443",
+          "#5b6362",
+          "#7c8483",
+          "#9fa7a6",
+          "#c3cbca",
+          "#e8f1f0"
+        ]
+      },
+      "fog": {
+        "role": "neutral",
+        "displayName": "Fog",
+        "canonical": "oklch(95.1% 0.006 255.5)",
+        "tonalRamp": [
+          "#090b0e",
+          "#232528",
+          "#404245",
+          "#5f6165",
+          "#808286",
+          "#a2a5a9",
+          "#c6c9cd",
+          "#eceff3"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "oklch(51.1% 0.021 258.4)",
+        "tonalRamp": [
+          "#060b14",
+          "#1f2530",
+          "#3b424e",
+          "#5a626e",
+          "#7b838f",
+          "#9da6b3",
+          "#c1cad7",
+          "#e6effd"
+        ]
+      },
+      "teal-wash": {
+        "role": "primary",
+        "displayName": "Teal Wash",
+        "canonical": "oklch(94.5% 0.014 191.4)",
+        "tonalRamp": [
+          "#050d0d",
+          "#1d2727",
+          "#3a4444",
+          "#596463",
+          "#798584",
+          "#9ca8a7",
+          "#c0cccb",
+          "#e5f2f1"
+        ]
+      },
+      "deep-teal": {
+        "role": "primary",
+        "displayName": "Deep Teal",
+        "canonical": "oklch(38.3% 0.061 194.9)",
+        "tonalRamp": [
+          "#001213",
+          "#002e2e",
+          "#0a4c4c",
+          "#326c6c",
+          "#548e8d",
+          "#77b1b1",
+          "#9bd6d5",
+          "#d1f8f7"
+        ]
+      },
+      "rust": {
+        "role": "error",
+        "displayName": "Rust",
+        "canonical": "oklch(55.3% 0.174 38.4)",
+        "tonalRamp": [
+          "#230000",
+          "#520000",
+          "#850000",
+          "#ad2c00",
+          "#d55325",
+          "#ea8666",
+          "#fbb6a1",
+          "#ffe6db"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(92.1% 0.008 260.7)",
+        "tonalRamp": [
+          "#090b0e",
+          "#232529",
+          "#404246",
+          "#5f6166",
+          "#808287",
+          "#a2a5aa",
+          "#c6c9ce",
+          "#eceff4"
+        ]
+      },
+      "control-stroke": {
+        "role": "neutral",
+        "displayName": "Control Stroke",
+        "canonical": "oklch(88.0% 0.011 256.7)",
+        "tonalRamp": [
+          "#080b10",
+          "#22252a",
+          "#3e4248",
+          "#5d6268",
+          "#7e8389",
+          "#a1a5ac",
+          "#c5cad0",
+          "#eaeff6"
+        ]
+      },
+      "score-strong": {
+        "role": "tertiary",
+        "displayName": "Strong Green",
+        "canonical": "oklch(56.0% 0.132 153.4)",
+        "tonalRamp": [
+          "#001300",
+          "#003400",
+          "#00541b",
+          "#00763b",
+          "#32995c",
+          "#5abd7d",
+          "#9edaaf",
+          "#dbf7e2"
+        ]
+      },
+      "score-possible": {
+        "role": "tertiary",
+        "displayName": "Possible Amber",
+        "canonical": "oklch(58.4% 0.121 70.5)",
+        "tonalRamp": [
+          "#1e0200",
+          "#471100",
+          "#683200",
+          "#8b5200",
+          "#af741e",
+          "#d59748",
+          "#edc08b",
+          "#ffebd2"
+        ]
+      },
+      "score-weak": {
+        "role": "tertiary",
+        "displayName": "Weak Grey",
+        "canonical": "oklch(65.7% 0.017 257.2)",
+        "tonalRamp": [
+          "#070b12",
+          "#20252d",
+          "#3c424b",
+          "#5b626b",
+          "#7c838d",
+          "#9ea6b0",
+          "#c2cad4",
+          "#e7effa"
+        ]
+      },
+      "score-strong-ink": {
+        "role": "tertiary",
+        "displayName": "Strong Green Ink",
+        "canonical": "oklch(48.8% 0.115 153.1)",
+        "tonalRamp": [
+          "#001300",
+          "#003303",
+          "#005221",
+          "#1a7340",
+          "#439661",
+          "#68ba82",
+          "#9edaaf",
+          "#dbf7e2"
+        ]
+      },
+      "score-possible-ink": {
+        "role": "tertiary",
+        "displayName": "Possible Amber Ink",
+        "canonical": "oklch(50.8% 0.104 71.5)",
+        "tonalRamp": [
+          "#1e0200",
+          "#421700",
+          "#633600",
+          "#855605",
+          "#a97734",
+          "#ce9a58",
+          "#edc08b",
+          "#ffebd2"
+        ]
+      },
+      "band": {
+        "role": "secondary",
+        "displayName": "New-Since Band",
+        "canonical": "oklch(48.0% 0.078 194.9)",
+        "tonalRamp": [
+          "#001315",
+          "#003031",
+          "#004e4f",
+          "#166f6f",
+          "#419191",
+          "#66b5b4",
+          "#8adad9",
+          "#d1f8f7"
+        ]
+      },
+      "band-foreground": {
+        "role": "secondary",
+        "displayName": "Band Foreground",
+        "canonical": "oklch(98.1% 0.010 189.1)",
+        "tonalRamp": [
+          "#070c0c",
+          "#202726",
+          "#3c4443",
+          "#5b6362",
+          "#7c8483",
+          "#9fa7a6",
+          "#c3cbca",
+          "#e8f1f0"
+        ]
+      },
+      "paper-dark": {
+        "role": "neutral",
+        "displayName": "Cool Paper (dark)",
+        "canonical": "oklch(18.5% 0.008 248.2)",
+        "tonalRamp": [
+          "#090b0e",
+          "#222529",
+          "#3f4246",
+          "#5e6265",
+          "#7f8387",
+          "#a1a5aa",
+          "#c5cace",
+          "#ebeff4"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ink (dark)",
+        "canonical": "oklch(93.6% 0.006 255.5)",
+        "tonalRamp": [
+          "#090b0e",
+          "#232528",
+          "#404245",
+          "#5f6165",
+          "#808286",
+          "#a2a5a9",
+          "#c6c9cd",
+          "#eceff3"
+        ]
+      },
+      "sheet-dark": {
+        "role": "neutral",
+        "displayName": "Sheet (dark)",
+        "canonical": "oklch(22.0% 0.012 254.1)",
+        "tonalRamp": [
+          "#080b10",
+          "#21252b",
+          "#3e4248",
+          "#5d6268",
+          "#7e8389",
+          "#a0a6ac",
+          "#c4cad1",
+          "#e9eff6"
+        ]
+      },
+      "radar-teal-dark": {
+        "role": "primary",
+        "displayName": "Radar Teal (dark)",
+        "canonical": "oklch(71.7% 0.096 189.2)",
+        "tonalRamp": [
+          "#001412",
+          "#00322f",
+          "#00514d",
+          "#00726d",
+          "#24958e",
+          "#51b8b1",
+          "#84dcd5",
+          "#d1f8f4"
+        ]
+      },
+      "teal-night": {
+        "role": "primary",
+        "displayName": "Teal Night (dark on-primary)",
+        "canonical": "oklch(23.1% 0.033 191.8)",
+        "tonalRamp": [
+          "#000f0f",
+          "#0f2a29",
+          "#2c4846",
+          "#4b6866",
+          "#6c8987",
+          "#8eacaa",
+          "#b1d1cf",
+          "#d6f6f4"
+        ]
+      },
+      "fog-dark": {
+        "role": "neutral",
+        "displayName": "Fog (dark)",
+        "canonical": "oklch(26.6% 0.016 252.4)",
+        "tonalRamp": [
+          "#070c12",
+          "#20262d",
+          "#3c434a",
+          "#5b626a",
+          "#7c838c",
+          "#9ea6af",
+          "#c2cad3",
+          "#e7eff9"
+        ]
+      },
+      "slate-dark": {
+        "role": "neutral",
+        "displayName": "Slate (dark)",
+        "canonical": "oklch(70.9% 0.018 256.3)",
+        "tonalRamp": [
+          "#060b13",
+          "#1f262e",
+          "#3c434c",
+          "#5b626c",
+          "#7b838e",
+          "#9ea6b1",
+          "#c2cad5",
+          "#e7effb"
+        ]
+      },
+      "teal-wash-dark": {
+        "role": "primary",
+        "displayName": "Teal Wash (dark)",
+        "canonical": "oklch(28.7% 0.034 192.4)",
+        "tonalRamp": [
+          "#000f0f",
+          "#0e2a29",
+          "#2c4847",
+          "#4b6866",
+          "#6b8988",
+          "#8dacab",
+          "#b1d1cf",
+          "#d6f6f4"
+        ]
+      },
+      "deep-teal-dark": {
+        "role": "primary",
+        "displayName": "Deep Teal (dark)",
+        "canonical": "oklch(89.6% 0.041 188.8)",
+        "tonalRamp": [
+          "#00100f",
+          "#062b29",
+          "#264946",
+          "#466966",
+          "#668b87",
+          "#88aeaa",
+          "#acd2ce",
+          "#d1f8f4"
+        ]
+      },
+      "rust-dark": {
+        "role": "error",
+        "displayName": "Rust (dark)",
+        "canonical": "oklch(70.5% 0.187 47.6)",
+        "tonalRamp": [
+          "#220000",
+          "#500000",
+          "#830100",
+          "#af2c00",
+          "#d35700",
+          "#e78a58",
+          "#f8b999",
+          "#ffe7d8"
+        ]
+      },
+      "hairline-dark": {
+        "role": "neutral",
+        "displayName": "Hairline (dark)",
+        "canonical": "oklch(29.4% 0.018 251.9)",
+        "tonalRamp": [
+          "#060c12",
+          "#1f262e",
+          "#3b434b",
+          "#5a626b",
+          "#7b838d",
+          "#9da6b0",
+          "#c1cad5",
+          "#e6f0fa"
+        ]
+      },
+      "control-stroke-dark": {
+        "role": "neutral",
+        "displayName": "Control Stroke (dark)",
+        "canonical": "oklch(33.7% 0.021 254.1)",
+        "tonalRamp": [
+          "#060c14",
+          "#1e262f",
+          "#3b434d",
+          "#59626d",
+          "#7a838f",
+          "#9ca6b2",
+          "#c0cad7",
+          "#e5f0fd"
+        ]
+      },
+      "score-strong-dark": {
+        "role": "tertiary",
+        "displayName": "Strong Green (dark)",
+        "canonical": "oklch(72.6% 0.153 154.6)",
+        "tonalRamp": [
+          "#001300",
+          "#003401",
+          "#005715",
+          "#007936",
+          "#009c57",
+          "#58bd7f",
+          "#9ddab1",
+          "#dbf7e3"
+        ]
+      },
+      "score-possible-dark": {
+        "role": "tertiary",
+        "displayName": "Possible Amber (dark)",
+        "canonical": "oklch(76.3% 0.128 74.4)",
+        "tonalRamp": [
+          "#1d0200",
+          "#461300",
+          "#683200",
+          "#8b5300",
+          "#af7500",
+          "#d4983b",
+          "#ebc18a",
+          "#ffebd2"
+        ]
+      },
+      "score-weak-dark": {
+        "role": "tertiary",
+        "displayName": "Weak Grey (dark)",
+        "canonical": "oklch(62.0% 0.018 254.0)",
+        "tonalRamp": [
+          "#060c13",
+          "#1f262e",
+          "#3c434c",
+          "#5a626b",
+          "#7b838d",
+          "#9ea6b0",
+          "#c1cad5",
+          "#e7effb"
+        ]
+      },
+      "band-dark": {
+        "role": "secondary",
+        "displayName": "New-Since Band (dark)",
+        "canonical": "oklch(38.7% 0.057 190.0)",
+        "tonalRamp": [
+          "#001210",
+          "#002d2b",
+          "#134c49",
+          "#376c68",
+          "#588e8a",
+          "#7bb1ad",
+          "#9ed6d1",
+          "#d1f8f4"
+        ]
+      },
+      "band-foreground-dark": {
+        "role": "secondary",
+        "displayName": "Band Foreground (dark)",
+        "canonical": "oklch(96.1% 0.017 187.9)",
+        "tonalRamp": [
+          "#040d0c",
+          "#1c2826",
+          "#384544",
+          "#576563",
+          "#778684",
+          "#9aa9a7",
+          "#bdcdcb",
+          "#e2f2f0"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "score-display": {
+        "displayName": "Score Display",
+        "purpose": "Score numeral on the match detail header, beside the large signal glyph."
+      },
+      "score-inline": {
+        "displayName": "Score Inline",
+        "purpose": "Score numeral in the triage row Fit column."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles and the job title on detail."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings on detail and insights."
+      },
+      "row-title": {
+        "displayName": "Row Title",
+        "purpose": "Job title inside a triage row."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Long prose (Gemini summary, job description), held to 65ch."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "The working size: row meta, chips, nav, buttons, empty states."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table column headers, phone segment text (13px from 640px), skill chips."
+      }
+    },
+    "shadows": [
+      {
+        "name": "flat",
+        "value": "none",
+        "purpose": "All resting surfaces: sheets, band, rows, chips. Depth is tone plus 1px hairlines."
+      },
+      {
+        "name": "popover",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+        "purpose": "shadcn shadow-md on the select popover only."
+      },
+      {
+        "name": "tab-active",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "shadcn shadow-sm on an active tab."
+      },
+      {
+        "name": "float-ring",
+        "value": "0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent)",
+        "purpose": "Ring separating dialogs and popovers from the page."
+      }
+    ],
+    "motion": [
+      {
+        "name": "radar-ping",
+        "value": "radar-ping 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.2s 1 both (scale 1 to 3.2, opacity 0.55 to 0)",
+        "purpose": "Signature: a ring sweeps once out of the radar dot on items new since the last visit. Never loops."
+      },
+      {
+        "name": "state-colour",
+        "value": "transition-colors 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Hover and selection fills on chips, segments, rows, nav."
+      },
+      {
+        "name": "press",
+        "value": "translateY(1px) on :active",
+        "purpose": "shadcn buttons."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation-duration and transition-duration 0.01ms under prefers-reduced-motion: reduce",
+        "purpose": "Global accessibility override."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Radar teal action, 32px, 8px radius.",
+      "html": "<button class=\"ds-btn-primary\">Draft referral</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;height:32px;padding:0 10px;border:1px solid transparent;border-radius:8px;background:var(--primary,#0f6b6b);color:var(--primary-foreground,#f2fbfa);font:500 14px/1 'Instrument Sans',ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background .15s,transform .15s}.ds-btn-primary:hover{background:color-mix(in oklab,var(--primary,#0f6b6b) 80%,transparent)}.ds-btn-primary:focus-visible{outline:none;border-color:var(--ring,#0f6b6b);box-shadow:0 0 0 3px color-mix(in oklab,var(--ring,#0f6b6b) 50%,transparent)}.ds-btn-primary:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "filter-chip",
+      "description": "URL-driven filter pills; the active chip inverts to ink.",
+      "html": "<nav class=\"ds-chips\"><a class=\"ds-chip ds-chip-active\" href=\"#\">Open <span class=\"ds-count\">12</span></a><a class=\"ds-chip\" href=\"#\">Interested <span class=\"ds-count\">3</span></a><span class=\"ds-chip-div\"></span><a class=\"ds-chip\" href=\"#\">Strong 75+</a><a class=\"ds-chip\" href=\"#\">Remote</a></nav>",
+      "css": ".ds-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-family:'Instrument Sans',ui-sans-serif,system-ui,sans-serif}.ds-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--input,#d3d8df);border-radius:9999px;background:var(--card,#fff);color:var(--foreground,#16191d);font-size:14px;text-decoration:none;white-space:nowrap;transition:border-color .15s,background .15s}.ds-chip:hover{border-color:color-mix(in oklab,var(--foreground,#16191d) 40%,transparent)}.ds-chip:focus-visible{outline:none;box-shadow:0 0 0 1px var(--background,#f6f7f9),0 0 0 3px var(--ring,#0f6b6b)}.ds-chip-active{background:var(--foreground,#16191d);border-color:var(--foreground,#16191d);color:var(--background,#f6f7f9)}.ds-count{font-variant-numeric:tabular-nums;color:var(--muted-foreground,#5f6773)}.ds-chip-active .ds-count{color:color-mix(in oklab,var(--background,#f6f7f9) 70%,transparent)}.ds-chip-div{width:1px;height:20px;margin:0 4px;background:var(--border,#e2e5ea)}"
+    },
+    {
+      "name": "Status Segmented Control",
+      "kind": "custom",
+      "refersTo": "status-segment",
+      "description": "Sets a match's status in place; three joined segments.",
+      "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"Status\"><button class=\"ds-seg-btn ds-seg-interested\" aria-pressed=\"true\">Interested</button><button class=\"ds-seg-btn\" aria-pressed=\"false\">Applied</button><button class=\"ds-seg-btn\" aria-pressed=\"false\">Not relevant</button></div> <div class=\"ds-seg\" role=\"group\" aria-label=\"Status\"><button class=\"ds-seg-btn\" aria-pressed=\"false\">Interested</button><button class=\"ds-seg-btn ds-seg-applied\" aria-pressed=\"true\">Applied</button><button class=\"ds-seg-btn\" aria-pressed=\"false\">Not relevant</button></div>",
+      "css": ".ds-seg{display:inline-flex;overflow:hidden;margin:4px;border:1px solid var(--input,#d3d8df);border-radius:6.4px;background:var(--card,#fff);font-family:'Instrument Sans',ui-sans-serif,system-ui,sans-serif}.ds-seg-btn{height:32px;padding:0 12px;border:0;border-left:1px solid var(--input,#d3d8df);background:transparent;color:var(--muted-foreground,#5f6773);font-family:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s}.ds-seg-btn:first-child{border-left:0}.ds-seg-btn:hover{background:var(--muted,#eceff3);color:var(--foreground,#16191d)}.ds-seg-btn:focus-visible{position:relative;z-index:1;outline:none;box-shadow:inset 0 0 0 2px var(--ring,#0f6b6b)}.ds-seg-interested,.ds-seg-interested:hover{background:var(--accent,#e3f0ef);color:var(--accent-foreground,#0c4d4d)}.ds-seg-applied,.ds-seg-applied:hover{background:var(--primary,#0f6b6b);color:var(--primary-foreground,#f2fbfa)}.ds-seg-nr,.ds-seg-nr:hover{background:var(--secondary,#eceff3);color:var(--foreground,#16191d)}"
+    },
+    {
+      "name": "Score Badge",
+      "kind": "custom",
+      "description": "Four-bar signal glyph beside a tier-coloured tabular numeral.",
+      "html": "<div class=\"ds-score\" role=\"img\" aria-label=\"Fit score 82 of 100, strong fit\"><span class=\"ds-bars\"><i style=\"height:25%\"></i><i style=\"height:50%\"></i><i style=\"height:75%\"></i><i style=\"height:100%\"></i></span><span class=\"ds-num\">82</span></div><div class=\"ds-score ds-possible\" role=\"img\" aria-label=\"Fit score 66 of 100, possible fit\"><span class=\"ds-bars\"><i style=\"height:25%\"></i><i style=\"height:50%\"></i><i class=\"off\" style=\"height:75%\"></i><i class=\"off\" style=\"height:100%\"></i></span><span class=\"ds-num\">66</span></div><div class=\"ds-score ds-weak\" role=\"img\" aria-label=\"Fit score 48 of 100, weak fit\"><span class=\"ds-bars\"><i style=\"height:25%\"></i><i class=\"off\" style=\"height:50%\"></i><i class=\"off\" style=\"height:75%\"></i><i class=\"off\" style=\"height:100%\"></i></span><span class=\"ds-num\">48</span></div>",
+      "css": ".ds-score{display:inline-flex;align-items:flex-end;gap:8px;margin-right:24px;color:var(--score-strong,#1e8a4e);font-family:'Instrument Sans',ui-sans-serif,system-ui,sans-serif}.ds-possible{color:var(--score-possible,#a86d12)}.ds-weak{color:var(--score-weak,#8b929c)}.ds-bars{display:flex;align-items:flex-end;gap:3px;height:20px}.ds-bars i{display:block;width:3px;border-radius:1px;background:currentColor}.ds-bars i.off{background:var(--border,#e2e5ea)}.ds-num{font-size:24px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "New-Since Band",
+      "kind": "custom",
+      "refersTo": "new-since-band",
+      "description": "What arrived since the last visit, led by the radar ping.",
+      "html": "<section class=\"ds-band\" aria-label=\"New since your last visit\"><span class=\"ds-dot ds-dot-band\"></span><div class=\"ds-band-text\"><p class=\"ds-band-head\">3 new since your last visit <span>· 1 strong fit</span></p><p class=\"ds-band-best\">Best: <a href=\"#\"><b>Acme AI (84)</b> · GenAI Engineer</a></p></div><a class=\"ds-band-toggle\" href=\"#\">Show new only</a><button class=\"ds-band-ghost\">Mark all seen</button></section>",
+      "css": "@keyframes ds-radar-ping{from{transform:scale(1);opacity:.55}to{transform:scale(3.2);opacity:0}}.ds-band{display:flex;align-items:center;gap:20px;padding:14px 20px;border-radius:8px;background:var(--band,#0f6b6b);color:var(--band-foreground,#f2fbfa);font-family:'Instrument Sans',ui-sans-serif,system-ui,sans-serif}.ds-band-text{min-width:0;flex:1}.ds-band p{margin:0}.ds-band-head{font-size:16px;font-weight:600}.ds-band-head span{font-weight:400;color:color-mix(in oklab,var(--band-foreground,#f2fbfa) 85%,transparent)}.ds-band-best{font-size:14px;color:color-mix(in oklab,var(--band-foreground,#f2fbfa) 85%,transparent)}.ds-band-best a{color:inherit;text-decoration:none;text-underline-offset:2px}.ds-band-best a:hover{text-decoration:underline}.ds-band-best b{font-weight:500;color:var(--band-foreground,#f2fbfa)}.ds-band-toggle,.ds-band-ghost{display:inline-flex;align-items:center;height:32px;padding:0 12px;border:0;border-radius:6.4px;font:500 14px 'Instrument Sans',ui-sans-serif,system-ui,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .15s}.ds-band-toggle{background:var(--band-foreground,#f2fbfa);color:var(--band,#0f6b6b)}.ds-band-toggle:hover{background:color-mix(in oklab,var(--band-foreground,#f2fbfa) 90%,transparent)}.ds-band-ghost{background:transparent;color:color-mix(in oklab,var(--band-foreground,#f2fbfa) 90%,transparent)}.ds-band-ghost:hover{background:color-mix(in oklab,var(--band-foreground,#f2fbfa) 10%,transparent)}.ds-band-toggle:focus-visible,.ds-band-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px var(--band,#0f6b6b),0 0 0 4px var(--band-foreground,#f2fbfa)}.ds-dot{position:relative;display:inline-block;flex:none;width:8px;height:8px;border-radius:9999px;background:var(--primary,#0f6b6b)}.ds-dot::after{content:'';position:absolute;inset:0;border-radius:inherit;background:inherit;animation:ds-radar-ping 1.4s cubic-bezier(0.16,1,0.3,1) .2s 1 both}.ds-dot-band{background:var(--band-foreground,#f2fbfa)}@media (prefers-reduced-motion:reduce){.ds-dot::after{animation-duration:.01ms}}"
+    },
+    {
+      "name": "Triage Row",
+      "kind": "card",
+      "refersTo": "triage-sheet",
+      "description": "Matches as ruled rows on one white sheet; the new row carries the radar dot.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-row\"><span class=\"ds-rscore\">82</span><div class=\"ds-role\"><p class=\"ds-title\"><span class=\"ds-rdot\"></span><a href=\"#\">GenAI Engineer</a></p><p class=\"ds-meta\">Acme AI · <b class=\"ds-miss\">Missing</b> Kubernetes · <b class=\"ds-has\">Has</b> RAG, Python</p></div><span class=\"ds-where\">Bengaluru</span><span class=\"ds-when\">Today</span><a class=\"ds-apply\" href=\"#\">Apply</a></div><div class=\"ds-row\"><span class=\"ds-rscore ds-rweak\">54</span><div class=\"ds-role\"><p class=\"ds-title\"><a href=\"#\">ML Platform Engineer</a></p><p class=\"ds-meta\">Northwind</p></div><span class=\"ds-where\">Remote</span><span class=\"ds-when\">Mon</span><a class=\"ds-apply\" href=\"#\">Apply</a></div></div>",
+      "css": ".ds-sheet{overflow:clip;border:1px solid var(--border,#e2e5ea);border-radius:8px;background:var(--card,#fff);font-family:'Instrument Sans',ui-sans-serif,system-ui,sans-serif}.ds-row{display:flex;align-items:center;gap:16px;padding:10px 20px;border-top:1px solid var(--border,#e2e5ea);transition:background .15s}.ds-row:first-child{border-top:0}.ds-row:hover{background:color-mix(in oklab,var(--muted,#eceff3) 40%,transparent)}.ds-rscore{width:56px;font-size:24px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;color:var(--score-strong,#1e8a4e)}.ds-rweak{color:var(--score-weak,#8b929c)}.ds-role{flex:1;min-width:0}.ds-role p{margin:0}.ds-title{font-size:15.2px;font-weight:500;line-height:1.375}.ds-title a{color:var(--foreground,#16191d);text-decoration:none}.ds-title a:hover{text-decoration:underline}.ds-rdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:9999px;background:var(--primary,#0f6b6b);vertical-align:middle}.ds-role .ds-meta{margin-top:2px;font-size:14px;color:var(--muted-foreground,#5f6773);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ds-miss{font-weight:500;color:var(--score-possible-ink,#8a5a0e)}.ds-has{font-weight:500;color:var(--score-strong-ink,#18723f)}.ds-where{width:144px;font-size:14px;color:var(--foreground,#16191d)}.ds-when{width:72px;font-size:14px;color:var(--muted-foreground,#5f6773)}.ds-apply{font-size:14px;font-weight:500;color:var(--primary,#0f6b6b);text-decoration:none}.ds-apply:hover{text-decoration:underline}.ds-apply:focus-visible,.ds-title a:focus-visible{outline:none;border-radius:4.8px;box-shadow:0 0 0 2px var(--ring,#0f6b6b)}"
+    },
+    {
+      "name": "Text Input and Period Select",
+      "kind": "input",
+      "refersTo": "text-input",
+      "description": "32px fields with a control-stroke outline.",
+      "html": "<div class=\"ds-fields\"><input class=\"ds-input\" placeholder=\"you@example.com\" aria-label=\"Email\"><select class=\"ds-select\" aria-label=\"Matched within\"><option>30 days</option><option>Any time</option></select></div>",
+      "css": ".ds-fields{display:flex;gap:8px;font-family:'Instrument Sans',ui-sans-serif,system-ui,sans-serif}.ds-input{height:32px;padding:4px 10px;border:1px solid var(--input,#d3d8df);border-radius:8px;background:transparent;color:var(--foreground,#16191d);font:14px 'Instrument Sans',ui-sans-serif,system-ui,sans-serif;transition:border-color .15s,box-shadow .15s}.ds-input::placeholder{color:var(--muted-foreground,#5f6773)}.ds-input:focus-visible{outline:none;border-color:var(--ring,#0f6b6b);box-shadow:0 0 0 3px color-mix(in oklab,var(--ring,#0f6b6b) 50%,transparent)}.ds-select{height:32px;padding:0 8px;border:1px solid var(--input,#d3d8df);border-radius:6.4px;background:var(--card,#fff);color:var(--foreground,#16191d);font:14px 'Instrument Sans',ui-sans-serif,system-ui,sans-serif}.ds-select:focus-visible{outline:none;box-shadow:0 0 0 2px var(--ring,#0f6b6b)}"
+    },
+    {
+      "name": "App Bar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Wordmark plus text nav on a translucent paper bar; active link in teal wash.",
+      "html": "<header class=\"ds-bar\"><a class=\"ds-mark\" href=\"#\">Job<span>Radar</span></a><nav class=\"ds-nav\" aria-label=\"Main\"><a class=\"ds-nav-link ds-nav-active\" href=\"#\" aria-current=\"page\">Matches</a><a class=\"ds-nav-link\" href=\"#\">Insights</a><a class=\"ds-nav-link\" href=\"#\">Runs</a></nav></header>",
+      "css": ".ds-bar{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 24px;border-bottom:1px solid var(--border,#e2e5ea);background:color-mix(in oklab,var(--background,#f6f7f9) 75%,transparent);backdrop-filter:blur(8px);font-family:'Instrument Sans',ui-sans-serif,system-ui,sans-serif}.ds-mark{font-size:16px;font-weight:600;letter-spacing:-0.025em;color:var(--foreground,#16191d);text-decoration:none}.ds-mark span{color:var(--primary,#0f6b6b)}.ds-nav{display:flex;gap:4px}.ds-nav-link{padding:6px 10px;border-radius:6.4px;font-size:14px;color:var(--muted-foreground,#5f6773);text-decoration:none;transition:color .15s}.ds-nav-link:hover{color:var(--foreground,#16191d)}.ds-nav-link:focus-visible,.ds-mark:focus-visible{outline:none;box-shadow:0 0 0 2px var(--ring,#0f6b6b)}.ds-nav-active,.ds-nav-active:hover{background:var(--accent,#e3f0ef);color:var(--accent-foreground,#0c4d4d);font-weight:500}"
+    },
+    {
+      "name": "Skill Chips",
+      "kind": "chip",
+      "refersTo": "skill-chip-has",
+      "description": "Has (teal wash) and Missing (dashed outline) skills.",
+      "html": "<ul class=\"ds-skills\" aria-label=\"Skills\"><li class=\"ds-skill-has\">RAG</li><li class=\"ds-skill-has\">Python</li><li class=\"ds-skill-miss\">Kubernetes</li><li class=\"ds-skill-more\">+2 more</li></ul>",
+      "css": ".ds-skills{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;font-family:'Instrument Sans',ui-sans-serif,system-ui,sans-serif;font-size:12px}.ds-skill-has,.ds-skill-miss{padding:2px 10px;border-radius:9999px}.ds-skill-has{background:var(--accent,#e3f0ef);color:var(--accent-foreground,#0c4d4d)}.ds-skill-miss{border:1px dashed var(--input,#d3d8df);color:var(--muted-foreground,#5f6773)}.ds-skill-more{padding:2px 4px;color:var(--muted-foreground,#5f6773)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Morning Scope",
+    "overview": "JobRadar reads like an instrument the owner checks once a day: a cool paper ground, white sheets ruled with hairlines, ink text, and a single radar teal that marks only two things, what is new and what to do next. Everything is a dense, scannable work surface. A match is one row, its status is set in place, and the reason it scored is printed on the row in plain words. There are no stacks of tall cards, no hero art, and no decoration that has to be read past to reach a decision.\n\nDensity is deliberate but calm. Controls share one 32px height, numerals are tabular everywhere so scores and counts align in columns, and the only motion is a single radar ping on a contact that appeared since the last visit. Depth comes from tone and hairlines, not shadow. Light and dark themes are both first-class; dark mode is a near-black slate with a lifted teal, not an inverted light theme.\n\nThe score is the product's central fact, and it has its own glyph: a four-bar signal-strength mark beside the numeral, tinted green, amber or grey by fit tier.",
+    "keyCharacteristics": [
+      "Cool paper ground, white sheet, hairline rules, ink text; one accent (radar teal).",
+      "Score tiers green / amber / grey, carried by the signal glyph and the numeral.",
+      "Instrument Sans throughout, tabular numerals on by default.",
+      "One control height (32px), small radii (6.4-8px), pill chips for filters only.",
+      "Flat: tonal layering and hairlines instead of shadows.",
+      "One signature motion: the radar ping, once, on new items."
+    ],
+    "rules": [
+      {
+        "name": "The Two Jobs Rule",
+        "body": "Radar teal means \"new\" or \"the next action\" and nothing else. Never use it for decoration, section tints or illustration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Signal Scale Rule",
+        "body": "Green, amber and grey are a signal scale: fit tiers first, and the same good / pending reading for pipeline health on Runs (success green, running amber, failed rust). A match's triage status (interested, applied, not relevant) is never expressed in signal colours; it uses teal and neutrals, so a green beside a job always means a strong score.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink-for-Text Rule",
+        "body": "Tier colours are tuned for glyphs and large numerals; when a tier colour sets body-size text, use its `-ink` variant.",
+        "section": "colors"
+      },
+      {
+        "name": "The No-Kicker Rule",
+        "body": "No uppercase labels, eyebrows or letter-spaced tags. Headings stand on their own; meta sits after them in slate.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Default Rule",
+        "body": "Numerals are tabular everywhere; counts sit beside their labels in slate (or at 70% of the chip's text on an active chip).",
+        "section": "typography"
+      },
+      {
+        "name": "The One Height Rule",
+        "body": "Chips, buttons, selects, segments and the band toggle are all 32px tall. A new control matches it.",
+        "section": "layout"
+      },
+      {
+        "name": "The Row, Not the Card Rule",
+        "body": "Lists of jobs, runs or items are rows on one sheet divided by hairlines. Do not stack cards.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Sheet Rule",
+        "body": "Surfaces at rest carry no shadow. Only something that floats above the page (popover, menu) may use the soft shadcn shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep every interactive control at 32px tall (The One Height Rule).",
+      "**Do** reserve radar teal for \"new\" and the next action; use teal wash for selected-but-quiet states.",
+      "**Do** show fit with the Score Badge (signal glyph plus tier numeral), never a bare number.",
+      "**Do** use `score-strong-ink` and `score-possible-ink` when a tier colour sets 14px text.",
+      "**Do** separate rows and regions with 1px hairlines on a single sheet; let tone, not shadow, carry depth.",
+      "**Do** run the radar ping once, only on items new since the last visit, and honour reduced motion.",
+      "**Do** give every focusable element a visible 2px teal ring (band-foreground ring inside the band).",
+      "**Do** design both light and dark values for any new token."
+    ],
+    "donts": [
+      "**Don't** stack tall cards for lists; a list is ruled rows on one sheet.",
+      "**Don't** colour a match's triage status green, amber or grey; those are the signal scale (fit tiers, run health, the amber watchlist star).",
+      "**Don't** add uppercase eyebrows, kickers or letter-spaced labels above headings.",
+      "**Don't** add resting shadows to sheets, bands or rows.",
+      "**Don't** loop or repeat the radar ping, or add a second ambient animation.",
+      "**Don't** introduce a second typeface or weights outside 400 / 500 / 600."
+    ]
+  }
+}

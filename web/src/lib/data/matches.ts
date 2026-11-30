@@ -229,6 +229,57 @@ export async function saveEvalLabel(matchId: string, humanScore: number): Promis
   if (error) throw new Error(`Could not save the rating: ${error.message}`);
 }
 
+/**
+ * Record this visit to Matches and return the "new since" cutoff (the previous visit, or a day
+ * ago on the first visit). Null when it could not be recorded; then nothing is marked new.
+ */
+export async function touchMatchesVisit(): Promise<string | null> {
+  const { data, error } = await (await createClient()).rpc("touch_matches_visit", {});
+  if (error) {
+    console.error("touch_matches_visit failed:", error.message);
+    return null;
+  }
+  return data ?? null;
+}
+
+/** "Mark all as seen": nothing before now counts as new. */
+export async function markMatchesSeen(): Promise<void> {
+  const { error } = await (await createClient()).rpc("mark_matches_seen", {});
+  if (error) throw new Error(`Could not mark matches as seen: ${error.message}`);
+}
+
+/** Untriaged matches created after `cutoff`, best fit first (for the new-since band). */
+export async function listNewSince(cutoff: string): Promise<MatchSummary[]> {
+  const { data, error } = await (
+    await createClient()
+  )
+    .from("matches")
+    .select(MATCH_COLUMNS)
+    .eq("status", "new")
+    .gt("created_at", cutoff)
+    .limit(LIST_LIMIT)
+    .returns<MatchRow[]>();
+  if (error) throw new Error(`Could not load new matches: ${error.message}`);
+  return data.map(toSummary).sort((a, b) => b.finalScore - a.finalScore);
+}
+
+/** How many matches sit in each status (all time), for the status filter counts. */
+export async function countByStatus(): Promise<Record<MatchStatus, number>> {
+  const { data, error } = await (await createClient()).from("matches").select("status").limit(5000);
+  if (error) throw new Error(`Could not count matches: ${error.message}`);
+  const counts: Record<MatchStatus, number> = {
+    new: 0,
+    interested: 0,
+    applied: 0,
+    rejected: 0,
+    not_relevant: 0,
+  };
+  for (const row of data) {
+    if (row.status in counts) counts[row.status as MatchStatus] += 1;
+  }
+  return counts;
+}
+
 export async function setMatchStatus(id: string, status: MatchStatus): Promise<void> {
   const { error } = await (await createClient()).from("matches").update({ status }).eq("id", id);
   if (error) throw new Error(`Could not update match: ${error.message}`);

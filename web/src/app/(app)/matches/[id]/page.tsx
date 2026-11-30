@@ -45,7 +45,7 @@ export default async function MatchPage({ params }: Props) {
   const credit = sourceCredit(job.source);
 
   return (
-    <article>
+    <article className="mx-auto max-w-3xl">
       <Link
         href="/matches"
         className="inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

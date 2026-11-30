@@ -22,7 +22,7 @@ export default async function InsightsPage() {
   const hasStrong = missing.length > 0 || matched.length > 0;
 
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <h1 className="text-2xl font-semibold tracking-tight">Insights</h1>
       <p className="mt-2 max-w-prose text-sm text-muted-foreground">
         From matches scoring 60 or more in the last 30 days: the skills those jobs ask for that your
@@ -105,6 +105,6 @@ export default async function InsightsPage() {
           ))}
         </div>
       </section>
-    </>
+    </div>
   );
 }
